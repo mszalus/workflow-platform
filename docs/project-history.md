@@ -367,7 +367,7 @@ Structured JSON logging, distributed tracing via OpenTelemetry, and Prometheus m
 
 ---
 
-## Step 15: Local Observability Verification — DONE (2026-04-09, see `docs/reports/observability-report.md`)
+## Step 15: Local Observability Verification — DONE (2026-04-09)
 
 **Goal:** Verify that traces appear in Tempo, metrics appear in Prometheus, and structured logs contain the right fields — all running locally via docker-compose.
 

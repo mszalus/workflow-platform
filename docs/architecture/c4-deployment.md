@@ -1,10 +1,10 @@
 # C4 Level 4 — Deployment Diagrams
 
-Two deployment topologies: Docker Compose (local dev) and GCP (production-like).
+Deployment topologies: Docker Compose (local dev), Kubernetes with Helm, and GCP (frozen, not maintained).
 
 ## Docker Compose Deployment
 
-Local development stack — 10 containers on a single Docker host.
+Local development stack — 8 containers on a single Docker host.
 
 ```mermaid
 architecture-beta
@@ -14,11 +14,25 @@ architecture-beta
         service postgres(database)[PostgreSQL 16] in infra
         service keycloak(server)[Keycloak 26] in infra
 
+    group observability(server)[Observability] in dockerHost
+        service otel(server)[OTel Collector] in observability
+        service tempo(database)[Tempo] in observability
+        service prometheus(database)[Prometheus] in observability
+        service grafana(server)[Grafana] in observability
+
     group backends(server)[Backend Services] in dockerHost
-        service workflow(server)[Workflow, custom fields, notifications, audit :8081] in backends
+        service workflow(server)[App :8081] in backends
 
     group frontends(server)[Frontends] in dockerHost
         service web(server)[Tracker app :5175] in frontends
+
+    web:R --> L:workflow
+    workflow:R --> L:keycloak
+    keycloak:R --> L:postgres
+    workflow:B --> T:otel
+    otel:R --> L:tempo
+    grafana:L --> R:tempo
+    grafana:R --> L:prometheus
 ```
 
 ### Docker Compose — Port Mapping & Dependencies
@@ -27,7 +41,11 @@ architecture-beta
 |-----------|-------|-----------|---------------|------------|
 | `wfp-postgres` | postgres:16-alpine | 5433 | 5432 | - |
 | `wfp-keycloak` | quay.io/keycloak/keycloak:26.8.2 | 8180 | 8080 | postgres (healthy) |
-| `wfp-app` | wfp/app | 8081 | 8081 | postgres (healthy) |
+| `wfp-tempo` | grafana/tempo:2.6.1 | 3200 | 3200 | - |
+| `wfp-otel-collector` | otel/opentelemetry-collector-contrib:0.113.0 | 4317, 4318, 8888 | 4317, 4318, 8888 | tempo (started) |
+| `wfp-prometheus` | prom/prometheus:v2.55.1 | 9090 | 9090 | - |
+| `wfp-grafana` | grafana/grafana:11.3.2 | 3000 | 3000 | prometheus, tempo (started) |
+| `wfp-app` | wfp/app | 8081 | 8081 | postgres (healthy), keycloak, otel-collector (started) |
 | `wfp-web` | wfp/web | 5175 | 8080 | app (started) |
 
 ### Startup Order
@@ -36,7 +54,12 @@ architecture-beta
 flowchart LR
     PG[PostgreSQL] --> KC[Keycloak]
     PG --> WF[App]
+    KC --> WF
+    TEMPO[Tempo] --> OTEL[OTel Collector]
+    OTEL --> WF
     WF --> WEB[Tracker app]
+    TEMPO --> GRAF[Grafana]
+    PROM[Prometheus] --> GRAF
 ```
 
 ### Database Schemas
@@ -74,13 +97,14 @@ flowchart TD
 
     style Browser fill:#f9f,stroke:#333
     style PG fill:#336,stroke:#fff,color:#fff
-    style RMQ fill:#f60,stroke:#fff,color:#fff
     style KC fill:#6a3,stroke:#fff,color:#fff
 ```
 
 ---
 
 ## GCP Deployment
+
+> **Frozen, not maintained.** See [gcp-deployment.md](../design/gcp-deployment.md) for the GCP design.
 
 Single Compute Engine VM running the same Docker Compose stack.
 
@@ -130,7 +154,9 @@ flowchart TD
 
 ## Kubernetes Deployment (Helm)
 
-Umbrella Helm chart with 10 sub-charts. Supports local (minikube) and GCP production profiles.
+Umbrella Helm chart with 5 dependencies: our own `app`, `web` and `otel-collector` charts, plus Bitnami PostgreSQL and Keycloak. Supports local (minikube) and GCP profiles.
+
+> **Frozen, not maintained.** This applies to the GCP parts of this section: Cloud SQL, the GCP profile and the GCP resource allocation. See [gcp-deployment.md](../design/gcp-deployment.md) for the GCP design.
 
 ```mermaid
 flowchart TD
@@ -166,10 +192,10 @@ flowchart TD
 
 | Profile | File | Infra Charts | Replicas | Autoscaling |
 |---------|------|-------------|----------|-------------|
-| Local | `values-local.yaml` | Enabled (Bitnami PG, RMQ, KC) | 1 each | No |
-| GCP | `values-gcp.yaml` | Disabled (managed services) | 2+ each | Yes (HPA) |
+| Local | `values-local.yaml` | Enabled (Bitnami PG, KC) | 1 each | No |
+| GCP (frozen) | `values-gcp.yaml` | Disabled (managed services) | 2+ each | Yes (HPA) |
 
-### Resource Allocation (GCP)
+### Resource Allocation (GCP, frozen)
 
 | Service | CPU Request | CPU Limit | Memory Request | Memory Limit | Min/Max Replicas |
 |---------|------------|-----------|---------------|-------------|-----------------|
@@ -179,6 +205,6 @@ flowchart TD
 ## Notes for Editors
 
 - **Adding a new service to Docker Compose**: Add the service definition to `docker/docker-compose.yml`, create its Dockerfile, and add the schema to `docker/init-db.sql` if it needs a database.
-- **Adding a new service to Helm**: Create a sub-chart under `helm/charts/`, add it as a dependency in `helm/workflow-platform/Chart.yaml`, and add its configuration to both `values-local.yaml` and `values-gcp.yaml`.
-- **Switching GCP from VM to GKE**: Replace the Compute Engine section with a GKE cluster, use the Helm chart for deployment, and switch to Cloud SQL (via proxy).
+- **Adding a new service to Helm**: Create a sub-chart under `helm/charts/`, add it as a dependency in `helm/workflow-platform/Chart.yaml`, and add its configuration to `values-local.yaml`. `values-gcp.yaml` is frozen.
+- **Switching GCP from VM to GKE** (once GCP is unfrozen): Replace the Compute Engine section with a GKE cluster, use the Helm chart for deployment, and switch to Cloud SQL (via proxy).
 - **Adding a CDN or Load Balancer**: Insert it before the frontend containers in the network topology diagram.
