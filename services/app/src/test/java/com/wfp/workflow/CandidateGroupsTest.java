@@ -49,8 +49,9 @@ class CandidateGroupsTest {
     void createProject() throws Exception {
         TenantContext.runAs(tenant, () -> {
             deploymentService.deploy("cancelAnywhere", null,
-                    restricted("valid/cancel-anywhere", "open", "triage, leads"));
-            deploymentService.deploy("approval", null, restricted("valid/approval-subprocess", "legal", "lawyers"));
+                    Samples.restricted("valid/cancel-anywhere", "open", "triage, leads"));
+            deploymentService.deploy("approval", null,
+                    Samples.restricted("valid/approval-subprocess", "legal", "lawyers"));
         });
         asAdmin(post("/api/projects"), """
                 {"key":"PROJ","name":"Platform","itemTypes":[{"name":"Task","workflowKey":"cancelAnywhere"},
@@ -116,11 +117,6 @@ class CandidateGroupsTest {
         createItem("Request");
         asAdmin(post("/api/items/PROJ-2/transitions"), "{\"transitionId\":\"submit\"}").andExpect(status().isOk());
         asAdmin(post("/api/items/PROJ-2/steps"), "{\"stepId\":\"legal\"}").andExpect(status().isOk());
-    }
-
-    private static String restricted(String sample, String taskId, String groups) {
-        String task = "<userTask id=\"" + taskId + "\"";
-        return Samples.xml(sample).replace(task, task + " flowable:candidateGroups=\"" + groups + "\"");
     }
 
     private void createItem(String type) throws Exception {

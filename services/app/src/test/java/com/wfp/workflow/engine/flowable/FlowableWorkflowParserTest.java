@@ -22,6 +22,15 @@ class FlowableWorkflowParserTest {
     }
 
     @Test
+    void ignoresBlankCandidateGroups() {
+        String xml = Samples.restricted("valid/simple", "open", " , triage, ");
+
+        assertThat(node(new FlowableWorkflowParser().parse(xml), "open").candidateGroups()).containsExactly("triage");
+        assertThat(node(new FlowableWorkflowParser().parse(xml.replace(" , triage, ", " ")), "open").candidateGroups())
+                .isEmpty();
+    }
+
+    @Test
     void readsStatusCategoryOnSubprocessesAndNestsTheirChildren() {
         WorkflowGraph graph = graph("valid/approval-subprocess");
 

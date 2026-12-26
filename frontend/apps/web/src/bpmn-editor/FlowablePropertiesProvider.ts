@@ -104,7 +104,7 @@ function userTaskGroup(element: any) {
         component: FlowableTextField,
         isEdited: isTextFieldEntryEdited,
         label: 'Candidate Groups',
-        description: 'Comma-separated list of group IDs',
+        description: 'Comma-separated Keycloak group names. Empty means everyone',
         property: 'flowable:candidateGroups',
         element,
       },

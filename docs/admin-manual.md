@@ -285,7 +285,7 @@ Groups restrict who may move items or complete steps; see **Candidate Groups** u
 
 1. Navigate to Keycloak admin console → Groups and create the group
 2. Open the group and add users under **Members**
-3. Use the group's name, without its path, as a candidate group in the workflow
+3. Use the group's name, without its path, as a candidate group in the workflow. Give every group a unique name: two subgroups with the same name under different parents count as the same candidate group
 
 Groups are shared by all tenants in the realm, but a user only ever acts within their own tenant. A change of membership applies when the user's token is refreshed.
 

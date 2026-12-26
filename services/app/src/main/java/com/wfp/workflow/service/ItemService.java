@@ -192,7 +192,7 @@ public class ItemService implements WorkflowRunListener {
 
     @Transactional
     public ItemDto transition(String key, String transitionId, String reason, Caller caller) {
-        Item item = requireItem(key);
+        Item item = requireItemToMove(key);
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             throw new BadRequestException(item.getKey() + " is closed");
         }
@@ -205,7 +205,7 @@ public class ItemService implements WorkflowRunListener {
 
     @Transactional
     public ItemDto completeStep(String key, String stepId, String reason, Caller caller) {
-        Item item = requireItem(key);
+        Item item = requireItemToMove(key);
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             throw new BadRequestException(item.getKey() + " is closed");
         }
@@ -335,6 +335,11 @@ public class ItemService implements WorkflowRunListener {
         if (expected != item.getVersion()) {
             throw new ObjectOptimisticLockingFailureException(Item.class, item.getId());
         }
+    }
+
+    private Item requireItemToMove(String key) {
+        return itemRepository.findByKeyRequiringNoOverlappingChange(key)
+                .orElseThrow(() -> new NotFoundException("Item", key));
     }
 
     private Item requireItem(String key) {
