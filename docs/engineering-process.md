@@ -12,14 +12,40 @@ and `docs/design/`. This file covers only how we work.
 
 - Sessions share nothing but committed files and GitHub. A decision that is not written down in the repo or an issue does not exist for the other session.
 - A session reads `CLAUDE.md` and `.claude/` when it starts. After a process PR merges, restart the work sessions or tell them to re-read `CLAUDE.md` and this file.
-- A session works through its items one at a time (the "One item at a time" agreement in `CLAUDE.md`), in the main checkout. A worktree (`.claude/worktrees/`) is only for a second session running at the same time, or for a background session, which Claude Code requires to use one; either way it is one worktree per session, not per item.
+- A session handles one issue, on one branch, with one PR, in the main checkout. Then it stops: the owner merges and starts the next issue in a new session.
+- A session that starts on an issue first checks whether it already has a branch or a draft PR. If it does, it reads the PR description and reports the current state and the next step before doing anything else.
+- A worktree (`.claude/worktrees/`) is only for a second session running at the same time, or for a background session, which Claude Code requires to use one; either way it is one worktree per session, not per item.
 
 ## Tasks
 
 - Open work is GitHub Issues. Milestones are the phases, worked in order; the `process` label marks work for the process session.
 - Any session that finds a problem it is not fixing right now opens an issue for it (`gh issue create`), with the evidence.
 - A PR that finishes an issue says `Closes #<n>` in its description, so the merge closes it.
+- The task state lives in the draft PR description (see "Task state"), so a new session can continue from it.
 - Designs longer than an issue belong in `docs/design/`, linked from the issues. Finished work from before the move to issues is in `docs/project-history.md`.
+
+### Task state
+
+Open the draft PR early and update its description when a decision is made, not at the end:
+
+```markdown
+Closes #<n>
+
+## Goal
+What is true when this is done.
+
+## Decisions
+- <decision>: <reason>
+
+## Rejected options
+- <option>: <why not>
+
+## Do not touch
+- <file or area>: <reason>
+
+## Next step
+The one thing to do next.
+```
 
 ## Branches and merging
 
@@ -61,7 +87,7 @@ There is one local stack per machine. The compose file uses fixed container name
 
 Human attention goes to two checkpoints: approving the plan and reviewing the PR.
 
-1. **Plan.** Work that involves a design choice or spans more than one file of logic starts in plan mode. The human approves the plan before code is written.
+1. **Plan.** Every issue starts with the short plan described under "How we work" in `CLAUDE.md`. The human approves it before code is written.
 2. **Build.** The work session implements the plan and commits and pushes through the hooks.
 3. **Self-review.** For changes to security, tenancy, events or the database schema, run `/code-review` before marking the PR ready.
 4. **PR review.** The Claude review comments and gives a verdict, CI gates the merge, and the human reads the diff and merges. The merge closes the issue.

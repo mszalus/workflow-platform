@@ -1,169 +1,78 @@
 # CLAUDE.md — Workflow Platform
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+Multi-tenant BPMN workflow platform. Users design workflows visually (bpmn-js), deploy them, and teams track work items through them in the tracker app. Every action is audited, custom fields are defined per project and item type, and the notification bell polls every 30 seconds.
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+One backend service, `services/app`, reached through the web app's nginx `/api` proxy. The React apps are in `frontend/apps/`, the local stack in `docker/docker-compose.yml`.
 
-## 1. Think Before Coding
+## Project Context
 
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
+Personal project. Nothing is deployed and no data needs to be preserved. No backward compatibility is needed for APIs, data or configuration. GCP is frozen: it is the planned test environment, but its files are not maintained until the owner unfreezes it.
 
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
+Frozen paths. Do not edit, delete or clean up:
 
-## 2. Simplicity First
+- `terraform/`
+- `deploy/gcp/`
+- `helm/workflow-platform/values-gcp.yaml` and `helm/workflow-platform/templates/cluster-secret-store.yaml`
+- `docs/design/gcp-deployment.md`
+- `docs/reports/terraform-helm-gcp-report.md`
 
-**Minimum code that solves the problem. Nothing speculative.**
+When a change makes them more outdated, add a line to issue #44 instead. Keep the open issues in the milestones "Parked: GCP deployment" and "Phase 3: GCP observability readiness". The charts in `helm/charts/` also serve the local setup and are not frozen.
 
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
+## How we work
 
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+- One issue per session, one branch, one PR. Then stop: the owner
+  merges and starts the next issue in a new session.
+- Before writing code, give a plan of at most 10 lines: the cheapest
+  option that solves it, what it gives up, and what you assumed
+  matters to the owner. If a cheaper option gives most of the value,
+  recommend it. Wait for approval.
+- Keep the task state in the draft PR description and update it with
+  every decision. Format: docs/engineering-process.md.
+- Do not widen an issue. Anything else you find becomes a new issue.
+- Issues labelled `learn` are the owner's to solve. Explain, give the task and review. Do not write the solution unless asked.
 
-## 3. Surgical Changes
+Sessions, branches, gates, review and subagents are described in [docs/engineering-process.md](docs/engineering-process.md). Only the human merges.
 
-**Touch only what you must. Clean up only your own mess.**
+## Code
 
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-
-
-## Working Agreements
-
-- **Verify before claiming done**: Build, run tests, and start the application if infra is available. Don't commit untested code.
-- **Keep PRs green**: Check that `./gradlew build` and `npm run typecheck` pass before marking a PR ready. `main` is protected, so a red required check blocks the merge.
-- **Commit granularity**: Logical commits — one per feature/fix, not one per file.
-- **One item at a time**: When the user approves a list of items, do them in order: one branch and PR per item, then ask the user to merge and wait for the merge before starting the next item from the updated `main`. Don't create worktrees or extra branches to work on items in parallel. A background session, which Claude Code requires to work in a worktree, uses one worktree for the whole list.
-- **Minimal comments**: Write as few comments as possible. Express intent through method and variable names, and extract helpers instead of writing explanatory comments. Only comment when something genuinely cannot be expressed through naming (e.g., a non-obvious external library workaround).
-- **Simple over clever**: Build the simplest design that meets today's need. Avoid speculative abstractions, extra layers, configurability nobody asked for, and a second implementation of an interface "just in case". When proposing a design, say which parts could be cut and default to cutting them.
+- **Simplest design that meets today's need**: No features, abstractions, configurability or error handling for cases that nobody asked for or that cannot happen.
 - **Standards before custom builds**: Prefer an existing standard or tool the stack already has (BPMN plus the bpmn-js editor, Flowable, Keycloak, PostgreSQL `jsonb`) over writing our own engine, DSL or framework.
 - **Thin facades only at replaceable boundaries**: Put a third-party engine that may be swapped (Flowable → Camunda 7, Operaton, Activiti) behind a small interface written in domain terms, with one adapter. Don't wrap stable libraries.
 - **Fewer moving parts**: Don't add a service, module, queue or copy of data when an existing one can own it. Data that must change together belongs in one service and one transaction.
-- **Simplify as you plan**: When planning, collect what could be simplified or removed. Section 20.7 of [docs/design/work-item-tracker.md](docs/design/work-item-tracker.md) lists the input for the codebase simplification review.
+- **Surgical changes**: Every changed line traces to the request. Match the existing style, and don't improve or refactor adjacent code.
+- **Remove what you replace**: When a change removes or replaces something, search the whole repo for everything that depended on it (scripts, infra, CI, docs) and remove that in the same PR. Exception: frozen GCP files; note the drift in #44. Unrelated dead code: open an issue.
+- **No history in code**: Code should read as if it was written once, knowing today's requirements. How we got there belongs in git history. Before keeping something "just in case", name who uses it. If you can't, delete it.
+- **Minimal comments**: Express intent through names and extracted helpers. Comment only what naming cannot express, such as a non-obvious library workaround.
 
+## Verification
 
-
-End of Behavioral guidelines section. The rest of this README describes the Workflow Platform project.
-
-
+- Turn the task into a check that can fail: reproduce a bug with a test before fixing it, and have tests pass before and after a refactor.
+- Build, run the tests, and start the application if infra is available before claiming done. `./gradlew build` and `npm run typecheck` must pass before a PR is marked ready.
+- Make logical commits: one per feature or fix, not one per file.
 
 ## Where Things Live
 
 | Need | Look in |
 |------|---------|
 | Open work | GitHub Issues: `gh issue list`. Milestones are the phases; the `process` label marks engineering-process work |
-| How we work | [docs/engineering-process.md](docs/engineering-process.md) |
 | Architecture and the reasons behind it | [docs/architecture/](docs/architecture/): `concepts.md`, C4 diagrams, data model |
 | Designs for upcoming work | [docs/design/](docs/design/) |
 | Completed work and past decisions | [docs/project-history.md](docs/project-history.md). Read it only when a task needs that background |
-| Running the stack, API overview | [README.md](README.md) |
+| Build and run commands, API overview | [README.md](README.md) |
 | User and admin guides | `docs/user-manual.md`, `docs/admin-manual.md` |
-
-## Engineering Process
-
-Sessions, branches and merging, gates, review and subagent delegation are described in [docs/engineering-process.md](docs/engineering-process.md). In short:
-
-- **`main`** is protected and the only long-lived branch. Work lands through short-lived branches and PRs that pass the required checks. Only the human merges.
-- A PR that finishes an issue says `Closes #<n>` in its description.
-- Delegate mechanical work to the subagents in `.claude/agents/` (`test-runner`, `ci-triager`). Keep design and tenancy or security changes in the main session.
-
-## Project Overview
-
-Multi-tenant BPMN workflow platform. Users design workflows visually (bpmn-js), deploy them, and teams track work items through them in the tracker app. Every action is audited, custom fields are defined per project and item type, and notifications are delivered in real-time.
-
-Services: `app` (8081: Flowable, custom fields, notifications and audit), reached through the web app's nginx `/api` proxy. The React apps are in `frontend/apps/`, the local stack in `docker/docker-compose.yml`. Versions: Spring Boot in `buildSrc/build.gradle`, frontend in `frontend/package.json`.
-
-## Build Commands
-
-### Backend (requires JDK 21)
-```bash
-./gradlew build                                    # compile + test all modules
-./gradlew :services:app:bootJar -x test  # build single service JAR
-./gradlew :services:app:test           # test single service
-```
-
-### Frontend
-```bash
-cd frontend
-npm ci                                              # install deps (clean)
-npm run build                                       # build the app
-npm run typecheck --workspaces --if-present          # TypeScript type check
-npm run dev:web                                     # dev server for the tracker app (:5175)
-```
-
-### Docker
-```bash
-docker compose -f docker/docker-compose.yml build              # build all images
-docker compose -f docker/docker-compose.yml up -d              # start full stack
-docker compose -f docker/docker-compose.yml logs <service>     # view logs
-docker compose -f docker/docker-compose.yml config --quiet     # validate compose file
-```
-
-### Helm
-```bash
-helm lint helm/charts/<chart-name>/                            # lint single chart
-helm dependency update helm/workflow-platform/                 # pull bitnami deps
-helm install wfp helm/workflow-platform/ -f helm/workflow-platform/values-local.yaml
-```
 
 ## Tenancy
 
-Every request is tenant-scoped: validated JWT `organization` claim (exactly one Keycloak Organization, whose alias is the tenant id) → `TenantInterceptor` in each service → `TenantContext` → Hibernate `tenantFilter` and the `tenantId` argument on every Flowable call. A query or engine call without the tenant is a cross-tenant data leak. Read the Multi-Tenancy section of [docs/architecture/concepts.md](docs/architecture/concepts.md) before changing any of these layers.
+Every request is tenant-scoped: validated JWT `organization` claim (exactly one Keycloak Organization, whose alias is the tenant id) → `TenantInterceptor` → `TenantContext` → Hibernate `tenantFilter` and the `tenantId` argument on every Flowable call. A query or engine call without the tenant is a cross-tenant data leak. Read the Multi-Tenancy section of [docs/architecture/concepts.md](docs/architecture/concepts.md) before changing any of these layers.
 
 ## Known Pitfalls
 
-1. **Gradle requires all project directories**: `settings.gradle` includes all modules — Dockerfiles must copy the entire `services/` directory, not just the target service
-2. **Port conflicts**: Local PostgreSQL on 5432 conflicts with Docker. Docker compose maps PG to `5433` externally
-3. **Hibernate tenant filter**: `tenantFilter` is defined once, at package level in `com/wfp/workflow/entity/package-info.java`. Entities declare `@Filter` only; a second `@FilterDef` with that name throws at boot
-4. **Flowable + H2 tests**: Requires `MODE=LEGACY` in the JDBC URL, not `MODE=PostgreSQL`
-5. **CI gradlew permission**: The `gradlew` file must have execute permission in git (`git update-index --chmod=+x gradlew`)
-6. **Gradle daemon JDK**: Gradle 9.2 cannot run on JDK 26+. `gradle/gradle-daemon-jvm.properties` pins the daemon to Java 21, which Gradle picks from locally installed JDKs whatever `JAVA_HOME` says
+1. **Port conflicts**: Local PostgreSQL on 5432 conflicts with Docker. Docker compose maps PG to `5433` externally
+2. **Hibernate tenant filter**: `tenantFilter` is defined once, at package level in `com/wfp/workflow/entity/package-info.java`. Entities declare `@Filter` only; a second `@FilterDef` with that name throws at boot
+3. **Flowable + H2 tests**: Requires `MODE=LEGACY` in the JDBC URL, not `MODE=PostgreSQL`
 
 ## Testing
 
-- Backend integration tests run the full Spring context on H2 (`@SpringBootTest`, `MODE=LEGACY`)
-- Test config: `src/test/resources/application-test.yml` with `SPRING_PROFILES_ACTIVE=test`
 - Authenticated endpoint tests use Spring Security's `jwt()` request post-processor with an `organization` claim (`List.of(tenant)`); service-layer tests use `TenantContext.runAs`
-- Frontend: Vitest with React Testing Library on jsdom. One config, `frontend/vitest.config.ts`, runs every `*.test.ts(x)` under `apps/*/src`: `cd frontend && npm test` (`npm run test:coverage` for the coverage report, as CI does)
-- Acceptance: Cucumber BDD in `tests/bdd-acceptance` and Playwright in `e2e/` (`npm test`), both run in CI against a fresh Docker stack. `npm run screenshots` in `e2e/` refreshes `docs/screenshots/`
-
-## MCP Servers
-
-- **Playwright** (`@playwright/mcp`) — browser automation for E2E testing. Use for verifying Keycloak, the tracker app, and service health endpoints.
+- Frontend unit tests: `cd frontend && npm test`
+- Acceptance tests (Cucumber in `tests/bdd-acceptance`, Playwright in `e2e/`) run in CI against a fresh Docker stack
