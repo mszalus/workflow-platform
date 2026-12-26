@@ -4,6 +4,7 @@ import com.wfp.common.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.flowable.common.engine.api.FlowableException;
 import org.flowable.common.engine.api.FlowableObjectNotFoundException;
+import org.flowable.common.engine.api.FlowableOptimisticLockingException;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,12 @@ public class FlowableExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotFound(
             FlowableObjectNotFoundException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(FlowableOptimisticLockingException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(
+            FlowableOptimisticLockingException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, "Someone else changed this in the meantime", request);
     }
 
     @ExceptionHandler(FlowableException.class)

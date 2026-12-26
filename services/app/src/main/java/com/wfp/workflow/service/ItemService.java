@@ -101,7 +101,7 @@ public class ItemService implements WorkflowRunListener {
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .priority(Objects.requireNonNullElse(request.getPriority(), Priority.MEDIUM))
-                .assignee(request.getAssignee())
+                .assignee(blankToNull(request.getAssignee()))
                 .reporter(actor)
                 .fields(validFields(type, request.getFields()))
                 .workflowVersionId(versionId)
@@ -166,7 +166,8 @@ public class ItemService implements WorkflowRunListener {
             apply(diff, "priority", item.getPriority(), parsePriority(changes.get("priority")), item::setPriority);
         }
         if (changes.containsKey("assignee")) {
-            apply(diff, "assignee", item.getAssignee(), text(changes, "assignee", MAX_TEXT_LENGTH), item::setAssignee);
+            apply(diff, "assignee", item.getAssignee(), blankToNull(text(changes, "assignee", MAX_TEXT_LENGTH)),
+                    item::setAssignee);
         }
         if (changes.get(FIELDS) instanceof Map<?, ?> fieldChanges) {
             Map<String, Object> merged = new LinkedHashMap<>(item.getFields());
@@ -362,6 +363,10 @@ public class ItemService implements WorkflowRunListener {
             throw new BadRequestException("Field '" + field + "' is longer than " + maxLength + " characters");
         }
         return (String) value;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private static Priority parsePriority(Object value) {
