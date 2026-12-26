@@ -90,13 +90,30 @@ function WorkflowActions({ item }: { item: Item }) {
   );
 }
 
-function Description({ item }: { item: Item }) {
-  const saveItem = useItemSaver(item.key);
-  const [draft, setDraft] = useState<{ version: number; description: string } | null>(null);
+interface DescriptionDraft {
+  version: number;
+  description: string;
+}
+
+interface DetailsDraft {
+  version: number;
+  assignee: string;
+  priority: Priority;
+  fields: FieldValues;
+}
+
+interface EditorProps<Draft> {
+  item: Item;
+  draft: Draft | null;
+  setDraft: (draft: Draft | null) => void;
+  onSaved: (fromVersion: number, saved: Item) => void;
+}
+
+function Description({ item, draft, setDraft, onSaved }: EditorProps<DescriptionDraft>) {
   const save = useMutation({
-    mutationFn: (changes: { version: number; description: string }) => updateItem(item.key, changes),
-    onSuccess: (updated) => {
-      saveItem(updated);
+    mutationFn: (changes: DescriptionDraft) => updateItem(item.key, changes),
+    onSuccess: (saved, { version }) => {
+      onSaved(version, saved);
       setDraft(null);
     },
   });
@@ -116,7 +133,9 @@ function Description({ item }: { item: Item }) {
             onChange={(event) => setDraft({ ...draft, description: event.target.value })}
             style={{ width: '100%', minHeight: 100 }}
           />
-          <button onClick={() => save.mutate(draft)}>Save description</button>{' '}
+          <button disabled={save.isPending} onClick={() => save.mutate(draft)}>
+            Save description
+          </button>{' '}
           <button onClick={stopEditing}>Cancel</button>
           {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={stopEditing} />}
         </>
@@ -267,16 +286,7 @@ function History({ itemKey }: { itemKey: string }) {
   );
 }
 
-interface DetailsForm {
-  version: number;
-  assignee: string;
-  priority: Priority;
-  fields: FieldValues;
-}
-
-function Details({ item }: { item: Item }) {
-  const saveItem = useItemSaver(item.key);
-  const [draft, setDraft] = useState<DetailsForm | null>(null);
+function Details({ item, draft, setDraft, onSaved }: EditorProps<DetailsDraft>) {
   const form = draft ?? {
     version: item.version,
     assignee: item.assignee ?? '',
@@ -288,9 +298,9 @@ function Details({ item }: { item: Item }) {
     queryFn: () => listFieldDefinitions(item.project, item.type),
   });
   const save = useMutation({
-    mutationFn: () => updateItem(item.key, { ...form, assignee: form.assignee.trim() }),
-    onSuccess: (updated) => {
-      saveItem(updated);
+    mutationFn: (changes: DetailsDraft) => updateItem(item.key, { ...changes, assignee: changes.assignee.trim() }),
+    onSuccess: (saved, { version }) => {
+      onSaved(version, saved);
       setDraft(null);
     },
   });
@@ -300,7 +310,7 @@ function Details({ item }: { item: Item }) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate();
+    save.mutate(form);
   };
 
   return (
@@ -351,12 +361,19 @@ function Details({ item }: { item: Item }) {
   );
 }
 
-export default function ItemDetailPage() {
-  const { key = '' } = useParams();
-  const { data: item, error } = useQuery({ queryKey: ['item', key], queryFn: () => getItem(key) });
+function moveToVersion<Draft extends { version: number }>(from: number, to: number) {
+  return (draft: Draft | null) => (draft?.version === from ? { ...draft, version: to } : draft);
+}
 
-  if (error) return <p role="alert">{apiErrorMessage(error)}</p>;
-  if (!item) return <p>Loading...</p>;
+function ItemDetail({ item }: { item: Item }) {
+  const saveItem = useItemSaver(item.key);
+  const [descriptionDraft, setDescriptionDraft] = useState<DescriptionDraft | null>(null);
+  const [detailsDraft, setDetailsDraft] = useState<DetailsDraft | null>(null);
+  const finishSave = (fromVersion: number, saved: Item) => {
+    saveItem(saved);
+    setDescriptionDraft(moveToVersion(fromVersion, saved.version));
+    setDetailsDraft(moveToVersion(fromVersion, saved.version));
+  };
 
   return (
     <>
@@ -367,16 +384,26 @@ export default function ItemDetailPage() {
       <WorkflowActions item={item} />
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
         <div style={{ flex: 2 }}>
-          <Description item={item} />
+          <Description item={item} draft={descriptionDraft} setDraft={setDescriptionDraft} onSaved={finishSave} />
           <Attachments itemKey={item.key} />
           <Comments itemKey={item.key} />
           <History itemKey={item.key} />
         </div>
         <div style={{ flex: 1 }}>
-          <Details item={item} />
+          <Details item={item} draft={detailsDraft} setDraft={setDetailsDraft} onSaved={finishSave} />
           <ItemDiagram versionId={item.workflowVersionId} statusId={item.statusId} />
         </div>
       </div>
     </>
   );
+}
+
+export default function ItemDetailPage() {
+  const { key = '' } = useParams();
+  const { data: item, error } = useQuery({ queryKey: ['item', key], queryFn: () => getItem(key) });
+
+  if (error) return <p role="alert">{apiErrorMessage(error)}</p>;
+  if (!item) return <p>Loading...</p>;
+
+  return <ItemDetail key={item.key} item={item} />;
 }
