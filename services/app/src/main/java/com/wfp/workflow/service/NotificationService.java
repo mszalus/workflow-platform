@@ -51,8 +51,8 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAsRead(List<UUID> ids) {
-        notificationRepository.markAsRead(ids, TenantContext.requireCurrentTenantId());
+    public void markAsRead(List<UUID> ids, String userId) {
+        notificationRepository.markAsRead(ids, userId, TenantContext.requireCurrentTenantId());
     }
 
     @Transactional
