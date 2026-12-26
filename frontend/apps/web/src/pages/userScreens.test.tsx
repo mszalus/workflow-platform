@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '../theme';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -41,6 +41,7 @@ const answerField = {
 function item(overrides = {}) {
   return {
     key: 'PROJ-1',
+    version: 3,
     project: 'PROJ',
     type: 'Bug',
     title: 'Fix login',
@@ -372,6 +373,7 @@ describe('Item detail', () => {
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith('/items/PROJ-1', {
+        version: 3,
         assignee: 'user-a',
         priority: 'HIGH',
         fields: { answer: 'Yes, please' },
@@ -387,8 +389,142 @@ describe('Item detail', () => {
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Clearer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
 
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/items/PROJ-1', { description: 'Clearer' }));
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith('/items/PROJ-1', { version: 3, description: 'Clearer' }),
+    );
     expect(await screen.findByText('Clearer')).toBeTruthy();
+  });
+
+  it('sends the new version when saving again', async () => {
+    api.patch.mockResolvedValue({ data: item({ version: 4, priority: 'HIGH' }) });
+    renderAt('/items/PROJ-1');
+    fireEvent.change(await screen.findByLabelText('Priority'), { target: { value: 'HIGH' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false));
+
+    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'MEDIUM' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(api.patch.mock.calls[1][1]).toMatchObject({ version: 4, priority: 'MEDIUM' });
+  });
+
+  it('keeps unsaved details and their version when a newer item arrives', async () => {
+    api.post.mockResolvedValue({ data: item({ version: 4, statusName: 'Doing', assignee: 'user-b' }) });
+    api.patch.mockRejectedValue({ response: { status: 409 } });
+    renderAt('/items/PROJ-1');
+    fireEvent.change(await screen.findByLabelText('Priority'), { target: { value: 'HIGH' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start work' }));
+    await screen.findByText('Doing');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText(/This item changed after you started editing/)).toBeTruthy();
+    expect(api.patch.mock.calls[0][1]).toMatchObject({ version: 3, priority: 'HIGH', assignee: 'user-a' });
+    expect(screen.getByLabelText('Priority')).toHaveProperty('value', 'HIGH');
+  });
+
+  it('shows the newest details while nothing is being edited', async () => {
+    api.post.mockResolvedValue({ data: item({ version: 4, statusName: 'Doing', assignee: 'user-b' }) });
+    renderAt('/items/PROJ-1');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start work' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Assignee')).toHaveProperty('value', 'user-b'));
+  });
+
+  it.each([
+    { form: 'details', open: null, label: 'Priority', typed: 'HIGH', save: 'Save changes' },
+    { form: 'description', open: 'Edit', label: 'Description', typed: 'Mine', save: 'Save description' },
+  ])('reloads the item after a $form conflict', async ({ open, label, typed, save }) => {
+    api.patch.mockRejectedValue({ response: { status: 409 } });
+    renderAt('/items/PROJ-1');
+    await screen.findByRole('heading', { name: 'Fix login' });
+    if (open) fireEvent.click(screen.getByRole('button', { name: open }));
+    fireEvent.change(screen.getByLabelText(label), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: save }));
+    const reload = await screen.findByRole('button', { name: 'Discard my changes and reload' });
+    expect(screen.getByLabelText(label)).toHaveProperty('value', typed);
+
+    const respond = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string, config) =>
+      url === '/items/PROJ-1'
+        ? Promise.resolve({ data: item({ version: 4, priority: 'LOW', description: 'Theirs' }) })
+        : respond(url, config),
+    );
+    fireEvent.click(reload);
+
+    expect(await screen.findByText('Theirs')).toBeTruthy();
+    expect(screen.getByLabelText('Priority')).toHaveProperty('value', 'LOW');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not carry unsaved input over to another item', async () => {
+    const respond = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string, config) => {
+      if (url === '/items/PROJ-2') return Promise.resolve({ data: item({ key: 'PROJ-2', title: 'Other item' }) });
+      if (url.startsWith('/items/PROJ-2/')) return Promise.resolve({ data: [] });
+      if (url.startsWith('/notifications') && !url.endsWith('unread-count')) {
+        return Promise.resolve({ data: page([]) });
+      }
+      return respond(url, config);
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['projects'], projects);
+    queryClient.setQueryData(['item', 'PROJ-2'], item({ key: 'PROJ-2', title: 'Other item' }));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProjectProvider>
+          <MemoryRouter initialEntries={['/items/PROJ-1']}>
+            <ThemeProvider>
+              <Link to="/items/PROJ-2">Go to PROJ-2</Link>
+              <App />
+            </ThemeProvider>
+          </MemoryRouter>
+        </ProjectProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.change(await screen.findByLabelText('Priority'), { target: { value: 'HIGH' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to PROJ-2' }));
+
+    expect(await screen.findByRole('heading', { name: 'Other item' })).toBeTruthy();
+    expect(screen.getByLabelText('Priority')).toHaveProperty('value', 'MEDIUM');
+    expect(screen.queryByLabelText('Description')).toBeNull();
+  });
+
+  it('saves the description once when its button is clicked twice', async () => {
+    api.patch.mockReturnValue(new Promise(() => {}));
+    renderAt('/items/PROJ-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const save = screen.getByRole('button', { name: 'Save description' });
+
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toHaveProperty('disabled', true));
+    fireEvent.click(save);
+
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { first: 'Save changes', second: 'Save description', sent: { description: 'Mine' } },
+    { first: 'Save description', second: 'Save changes', sent: { priority: 'HIGH' } },
+  ])('does not conflict with my own save: $first, then $second', async ({ first, second, sent }) => {
+    api.patch.mockResolvedValue({ data: item({ version: 4 }) });
+    renderAt('/items/PROJ-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Mine' } });
+    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
+
+    fireEvent.click(screen.getByRole('button', { name: first }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.get.mock.calls.filter(([url]) => url.endsWith('/history')).length).toBe(2));
+    fireEvent.click(screen.getByRole('button', { name: second }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(api.patch.mock.calls[1][1]).toMatchObject({ version: 4, ...sent });
   });
 
   it('explains an item that cannot be loaded', async () => {

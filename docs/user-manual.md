@@ -99,6 +99,7 @@ Click an item's key to open it.
 - The buttons next to the status move the item through its workflow. If the status has steps to finish, each one has a **Complete** button.
 - **Edit** changes the description.
 - Change the assignee, priority or custom fields on the right, then click **Save changes**.
+- If the item changed after you started editing, your save is refused. Click **Discard my changes and reload**, then enter your change again.
 - **History** lists status changes and field changes, newest first.
 - **Attachments** holds files of up to 10 MB each. Click a file's name to download it. You can delete files you uploaded, and admins can delete any file. Uploaded files are not scanned for viruses.
 - Add a comment below the description. The reporter and assignee are notified, except whoever wrote it.

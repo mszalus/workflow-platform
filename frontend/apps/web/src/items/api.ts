@@ -23,6 +23,7 @@ export interface Step {
 
 export interface Item {
   key: string;
+  version: number;
   project: string;
   type: string;
   title: string;
@@ -104,7 +105,7 @@ export function createItem(item: NewItem) {
 
 export function updateItem(
   key: string,
-  changes: Partial<Pick<Item, 'description' | 'assignee' | 'priority' | 'fields'>>,
+  changes: Pick<Item, 'version'> & Partial<Pick<Item, 'description' | 'assignee' | 'priority' | 'fields'>>,
 ) {
   return apiClient.patch<Item>(`/items/${key}`, changes).then((response) => response.data);
 }
@@ -169,6 +170,10 @@ export function getWorkflowXml(versionId: string) {
   return apiClient
     .get<{ bpmnXml: string }>(`/workflow/deployments/${versionId}/bpmn`)
     .then((response) => response.data.bpmnXml);
+}
+
+export function isConflict(error: unknown) {
+  return (error as { response?: { status?: number } }).response?.status === 409;
 }
 
 export function apiErrorMessage(error: unknown) {

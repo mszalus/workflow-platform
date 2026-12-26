@@ -34,6 +34,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,6 +58,7 @@ public class ItemService implements WorkflowRunListener {
     private static final String SYSTEM_ACTOR = "system";
     private static final String ENDED_STATUS_NAME = "Closed";
     private static final String FIELDS = "fields";
+    private static final String VERSION = "version";
     private static final int MAX_TEXT_LENGTH = 255;
     private static final Set<String> EDITABLE = Set.of("title", "description", "priority", "assignee", FIELDS);
     private static final Map<String, String> SORTABLE = Map.of(
@@ -113,7 +115,7 @@ public class ItemService implements WorkflowRunListener {
         details.put("status", item.getStatusName());
         auditService.record("item.created", "ITEM", item.getKey(), actor, details);
         notifyAssignee(item, actor);
-        return toDto(item, true);
+        return flushedDto(item);
     }
 
     @Transactional(readOnly = true)
@@ -139,12 +141,14 @@ public class ItemService implements WorkflowRunListener {
 
     @Transactional
     public ItemDto update(String key, Map<String, Object> changes, String actor) {
-        Set<String> unknown = changes.keySet().stream().filter(field -> !EDITABLE.contains(field))
+        Set<String> unknown = changes.keySet().stream()
+                .filter(field -> !EDITABLE.contains(field) && !VERSION.equals(field))
                 .collect(Collectors.toSet());
         if (!unknown.isEmpty()) {
             throw new BadRequestException("These fields cannot be changed: " + unknown);
         }
         Item item = requireItem(key);
+        requireVersion(item, changes.get(VERSION));
         List<Map<String, Object>> diff = new ArrayList<>();
         String previousAssignee = item.getAssignee();
         if (changes.containsKey("title")) {
@@ -180,7 +184,7 @@ public class ItemService implements WorkflowRunListener {
         if (!Objects.equals(previousAssignee, item.getAssignee())) {
             notifyAssignee(item, actor);
         }
-        return toDto(item, true);
+        return flushedDto(item);
     }
 
     @Transactional
@@ -191,7 +195,7 @@ public class ItemService implements WorkflowRunListener {
         }
         withCause(new Cause(actor, transitionId, reason),
                 () -> engine.transition(item.getTenantId(), item.getRunId(), transitionId));
-        return toDto(item, true);
+        return flushedDto(item);
     }
 
     @Transactional
@@ -205,7 +209,7 @@ public class ItemService implements WorkflowRunListener {
                 () -> engine.completeStep(item.getTenantId(), item.getRunId(), stepId));
         auditService.record("item.step.completed", "ITEM", item.getKey(), actor,
                 Map.of("status", statusName, "step", stepId));
-        return toDto(item, true);
+        return flushedDto(item);
     }
 
     @Override
@@ -296,6 +300,20 @@ public class ItemService implements WorkflowRunListener {
         }
     }
 
+    private ItemDto flushedDto(Item item) {
+        itemRepository.flush();
+        return toDto(item, true);
+    }
+
+    private static void requireVersion(Item item, Object version) {
+        if (!(version instanceof Integer expected)) {
+            throw new BadRequestException("The version of the item is required");
+        }
+        if (expected != item.getVersion()) {
+            throw new ObjectOptimisticLockingFailureException(Item.class, item.getId());
+        }
+    }
+
     private Item requireItem(String key) {
         return itemRepository.findByKey(key).orElseThrow(() -> new NotFoundException("Item", key));
     }
@@ -373,6 +391,7 @@ public class ItemService implements WorkflowRunListener {
     private ItemDto toDto(Item item, boolean withWorkflow) {
         return ItemDto.builder()
                 .key(item.getKey())
+                .version(item.getVersion())
                 .project(item.getProject().getKey())
                 .type(item.getType().getName())
                 .title(item.getTitle())

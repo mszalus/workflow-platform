@@ -15,6 +15,7 @@ import java.util.Map;
 @Builder
 public class ItemDto {
     private String key;
+    private int version;
     private String project;
     private String type;
     private String title;

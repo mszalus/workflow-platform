@@ -1,5 +1,6 @@
 package com.wfp.workflow;
 
+import com.jayway.jsonpath.JsonPath;
 import com.wfp.security.context.TenantContext;
 import com.wfp.workflow.engine.Samples;
 import com.wfp.workflow.engine.flowable.DeploymentService;
@@ -193,13 +194,13 @@ class ItemControllerTest {
     void updateRecordsTheFieldDiffAndNotifiesTheNewAssigneeOnce() throws Exception {
         perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
 
-        perform(patch("/api/items/PROJ-1"), "alice", """
-                {"priority":"HIGH","assignee":"carol","fields":{"severity":"Low"}}
+        update("alice", """
+                "priority":"HIGH","assignee":"carol","fields":{"severity":"Low"}
                 """)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.priority").value("HIGH"))
                 .andExpect(jsonPath("$.fields.severity").value("Low"));
-        perform(patch("/api/items/PROJ-1"), "alice", "{\"assignee\":\"carol\"}").andExpect(status().isOk());
+        update("alice", "\"assignee\":\"carol\"").andExpect(status().isOk());
 
         AuditEntry update = asTenant(() -> auditEntryRepository.findAll()).stream()
                 .filter(entry -> entry.getEventType().equals("item.updated"))
@@ -216,11 +217,66 @@ class ItemControllerTest {
     void refusesChangesThatAreNotTextOrTooLong() throws Exception {
         perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
 
-        perform(patch("/api/items/PROJ-1"), "alice", "{\"title\":42}").andExpect(status().isBadRequest());
-        perform(patch("/api/items/PROJ-1"), "alice", "{\"title\":\"" + "x".repeat(256) + "\"}")
+        update("alice", "\"title\":42").andExpect(status().isBadRequest());
+        update("alice", "\"title\":\"" + "x".repeat(256) + "\"")
                 .andExpect(status().isBadRequest());
         perform(post("/api/items"), "alice", ITEM.replace("Fix login", "x".repeat(256)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusesAnEditBasedOnAnOldVersion() throws Exception {
+        perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
+        int loaded = version();
+        update("bob", "\"priority\":\"HIGH\"").andExpect(status().isOk());
+
+        updateFrom(loaded, "alice", "\"assignee\":\"carol\"").andExpect(status().isConflict());
+
+        perform(get("/api/items/PROJ-1"), "alice", null)
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.assignee").value("bob"));
+        assertThat(auditEvents("PROJ-1")).containsExactly("item.created", "item.updated");
+    }
+
+    @Test
+    void refusesAnEditWithoutAVersion() throws Exception {
+        perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
+
+        perform(patch("/api/items/PROJ-1"), "alice", "{\"priority\":\"HIGH\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void everyChangeReturnsTheVersionTheNextEditNeeds() throws Exception {
+        int created = versionIn(perform(post("/api/items"), "alice", ITEM));
+        int edited = versionIn(updateFrom(created, "alice", "\"priority\":\"HIGH\""));
+        int moved = versionIn(transition("startWork"));
+
+        assertThat(edited).isGreaterThan(created);
+        assertThat(moved).isGreaterThan(edited);
+        updateFrom(moved, "alice", "\"priority\":\"LOW\"").andExpect(status().isOk());
+    }
+
+    @Test
+    void aCommentDoesNotOutdateAnEdit() throws Exception {
+        perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
+        int loaded = version();
+        perform(post("/api/items/PROJ-1/comments"), "carol", "{\"content\":\"Hello\"}")
+                .andExpect(status().isCreated());
+
+        updateFrom(loaded, "alice", "\"priority\":\"HIGH\"").andExpect(status().isOk());
+    }
+
+    @Test
+    void clearsACustomField() throws Exception {
+        createField(textField("[\"Task\"]", "component")).andExpect(status().isCreated());
+        perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
+        update("alice", "\"fields\":{\"component\":\"login\"}")
+                .andExpect(jsonPath("$.fields.component").value("login"));
+
+        update("alice", "\"fields\":{\"component\":\"\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fields.component").doesNotExist())
+                .andExpect(jsonPath("$.fields.severity").value("High"));
     }
 
     @Test
@@ -262,8 +318,8 @@ class ItemControllerTest {
     @Test
     void historyMergesStatusAndFieldChangesNewestFirst() throws Exception {
         perform(post("/api/items"), "alice", ITEM).andExpect(status().isCreated());
-        perform(patch("/api/items/PROJ-1"), "bob", """
-                {"priority":"HIGH","fields":{"severity":"Low"}}
+        update("bob", """
+                "priority":"HIGH","fields":{"severity":"Low"}
                 """).andExpect(status().isOk());
         transition("startWork").andExpect(status().isOk());
 
@@ -494,6 +550,22 @@ class ItemControllerTest {
 
     private void deployUnchecked(String name, String bpmnXml) {
         repositoryService.createDeployment().addString(name + ".bpmn20.xml", bpmnXml).tenantId(tenant).deploy();
+    }
+
+    private ResultActions update(String user, String changes) throws Exception {
+        return updateFrom(version(), user, changes);
+    }
+
+    private ResultActions updateFrom(int version, String user, String changes) throws Exception {
+        return perform(patch("/api/items/PROJ-1"), user, "{\"version\":" + version + "," + changes + "}");
+    }
+
+    private int version() throws Exception {
+        return versionIn(perform(get("/api/items/PROJ-1"), "alice", null));
+    }
+
+    private static int versionIn(ResultActions result) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.version");
     }
 
     private ResultActions transition(String transitionId) throws Exception {
