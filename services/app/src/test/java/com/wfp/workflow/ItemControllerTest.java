@@ -32,6 +32,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -264,6 +265,21 @@ class ItemControllerTest {
                 .andExpect(status().isCreated());
 
         updateFrom(loaded, "alice", "\"priority\":\"HIGH\"").andExpect(status().isOk());
+    }
+
+    @Test
+    void aBlankAssigneeMeansUnassigned() throws Exception {
+        perform(post("/api/items"), "alice", ITEM.replace("\"bob\"", "\"\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.assignee").value(nullValue()));
+
+        update("alice", "\"assignee\":\" \"").andExpect(status().isOk());
+        assertThat(auditEvents("PROJ-1")).containsExactly("item.created");
+
+        update("alice", "\"assignee\":\"carol\"").andExpect(jsonPath("$.assignee").value("carol"));
+        update("alice", "\"assignee\":\"\"").andExpect(jsonPath("$.assignee").value(nullValue()));
+        assertThat(asTenant(() -> notificationRepository.findAll()))
+                .extracting(Notification::getUserId).containsExactly("carol");
     }
 
     @Test
