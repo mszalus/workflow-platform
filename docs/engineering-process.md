@@ -22,7 +22,7 @@ and `docs/design/`. This file covers only how we work.
 - Any session that finds a problem it is not fixing right now opens an issue for it (`gh issue create`), with the evidence.
 - A PR that finishes an issue says `Closes #<n>` in its description, so the merge closes it.
 - The task state lives in the draft PR description (see "Task state"), so a new session can continue from it.
-- Designs longer than an issue belong in `docs/design/`, linked from the issues. Finished work from before the move to issues is in `docs/project-history.md`.
+- Designs longer than an issue belong in `docs/design/`, linked from the issues. Decisions, with their reasons and rejected options, get a line in `docs/decisions.md`.
 
 ### Task state
 

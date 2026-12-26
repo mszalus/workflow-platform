@@ -77,7 +77,7 @@ none of them holds a session.
 
 ### Roles
 
-Two realm roles, enforced in `SecurityConfig` (#72). `manager` was removed as unused (R-12).
+Two realm roles, enforced in `SecurityConfig` (#72). Why there are only two is in [decisions.md](../decisions.md) (R-12).
 
 | Role | May do |
 |---|---|
