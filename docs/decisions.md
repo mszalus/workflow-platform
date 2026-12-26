@@ -53,6 +53,8 @@ The rules that follow from these are in [design/work-item-tracker.md](design/wor
 | A transition from any status is an interrupting message event subprocess | Avoids drawing an arrow from every status | An arrow from every status |
 | *Done* is a user task with a *Reopen* flow; the run ends only at an end event | A finished process can't be resumed | Not recorded |
 | Parallel work only inside a subprocess that counts as one status | An item is always in exactly one status | Not recorded |
+| Candidate groups are Keycloak groups, read from the `groups` claim (#158) | Teams are separate from the two platform roles (R-12), and Keycloak already manages membership (S-8) | Matching realm roles, which needs no Keycloak change but makes every team a platform role |
+| Admins may act without being in the candidate groups (#158) | Owner's decision; reason not recorded | Approvals that bind admins too |
 | A status subprocess is left by completing its steps (#96) | With parallel steps nobody can tell whose completion is last, so the same button would behave differently for different people | Choosing the exit in the last step |
 | Flowable sits behind the `WorkflowEngine` interface with one adapter; stored BPMN keeps `flowable:*` attributes | Another engine then needs a new adapter and a one-time rewrite of the stored XML | A second adapter and an engine-neutral namespace, both over-engineering for now |
 | The editor writes `flowable:*` attributes through a moddle descriptor and its own properties panel | Produces the XML attributes directly | Not recorded |

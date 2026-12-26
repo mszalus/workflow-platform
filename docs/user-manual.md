@@ -96,7 +96,7 @@ Click an item's key to open it.
 
 ![Item detail](screenshots/item-detail.png)
 
-- The buttons next to the status move the item through its workflow. If the status has steps to finish, each one has a **Complete** button.
+- The buttons next to the status move the item through its workflow. If the status has steps to finish, each one has a **Complete** button. You only see the moves and steps you are allowed to do: a workflow can restrict them to certain groups.
 - **Edit** changes the description.
 - Change the assignee, priority or custom fields on the right, then click **Save changes**.
 - If the item changed after you started editing, your save is refused. Click **Discard my changes and reload**, then enter your change again.
@@ -149,6 +149,6 @@ The platform supports multiple tenants (organizations). Each tenant's data is co
 | Redirected to login repeatedly | Your JWT token may have expired. Clear browser cookies and log in again |
 | "Your account isn't assigned to an organization" | Your account belongs to no organization, or to more than one. Ask an administrator to make you a member of exactly one |
 | "There are no projects yet" | Ask an administrator to create a project |
-| A drop on the board is refused | The workflow has no transition from the item's status to that column |
+| A drop on the board is refused | The workflow has no transition from the item's status to that column, or only certain groups may move the item |
 | "This workflow has no diagram to show" | The workflow was deployed without a layout. Everything else on the item works |
 | Notifications not appearing | The bell updates every 30 seconds. You are not notified about your own changes |

@@ -137,7 +137,7 @@ The properties panel includes Flowable-specific configuration:
 |-----------------|-----------------------------------------------------|
 | Assignee        | User assigned to the task (e.g., `${initiator}`)    |
 | Candidate Users | Comma-separated list of candidate users             |
-| Candidate Groups| Comma-separated list of candidate groups            |
+| Candidate Groups| Comma-separated names of the Keycloak groups whose members may move an item out of the status, or complete the step. Empty means everyone; admins always may |
 | Form Key        | Form identifier for custom rendering                |
 | Due Date        | Task deadline expression                            |
 | Priority        | Task priority (integer)                             |
@@ -267,6 +267,7 @@ Keycloak manages authentication and tenant isolation.
   - `profile` — adds `preferred_username`, `given_name`, `family_name`
   - `email` — adds `email` claim
   - `roles` — adds `realm_access.roles` claim
+  - `groups` — adds the names of the user's groups to the `groups` claim
 
 ### Managing Users
 
@@ -277,6 +278,16 @@ Keycloak manages authentication and tenant isolation.
 5. Under **Organizations**, open the tenant's organization and add the user as a member
 
 A new tenant is a new organization. Its **alias** is the tenant id stored with all of the tenant's data, so it can't be changed afterwards.
+
+### Managing Groups
+
+Groups restrict who may move items or complete steps; see **Candidate Groups** under [Flowable Properties](#flowable-properties).
+
+1. Navigate to Keycloak admin console → Groups and create the group
+2. Open the group and add users under **Members**
+3. Use the group's name, without its path, as a candidate group in the workflow
+
+Groups are shared by all tenants in the realm, but a user only ever acts within their own tenant. A change of membership applies when the user's token is refreshed.
 
 ### Tenant Isolation
 

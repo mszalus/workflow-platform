@@ -86,6 +86,8 @@ Two realm roles, enforced in `SecurityConfig` (#72). Why there are only two is i
 
 The gate is by **operation, not by resource**. Writes to tenant configuration need `admin`, while the reads the tracker screens depend on stay open to any authenticated user: the project list for the project switcher, field definitions for the dynamic form, and the workflow BPMN for the read-only diagram on an item. The audit log is the exception, `admin` to read as well as to write.
 
+Who may move an item or complete a step is a separate check, in `ItemService`: the candidate groups in the workflow against the token's `groups` claim. The rule is in [design/work-item-tracker.md](../design/work-item-tracker.md).
+
 A path not listed in `SecurityConfig` falls through to `.authenticated()`, which means any signed-in user. `RoleEnforcementTest` pins the gate by asserting that each admin path refuses a plain `user` and admits an `admin`.
 
 ### Public endpoints

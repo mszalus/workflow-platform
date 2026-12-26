@@ -9,6 +9,7 @@ import com.wfp.workflow.entity.Item;
 import com.wfp.workflow.entity.Priority;
 import com.wfp.workflow.repository.ItemRepository;
 import com.wfp.workflow.service.AuditService;
+import com.wfp.workflow.service.Caller;
 import com.wfp.workflow.service.ItemService;
 import com.wfp.workflow.service.ProjectService;
 import org.flowable.engine.RepositoryService;
@@ -30,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -95,7 +97,7 @@ class ItemConcurrencyTest {
             item.setProject("PROJ");
             item.setType("Task");
             item.setTitle("Fix login");
-            itemService.create(item, "alice");
+            itemService.create(item, caller("alice"));
         });
     }
 
@@ -110,8 +112,8 @@ class ItemConcurrencyTest {
         TenantContext.runAs(tenant, () -> {
             assertThatThrownBy(() -> inNewTransaction(() -> {
                 int version = itemRepository.findByKey("PROJ-1").orElseThrow().getVersion();
-                inNewTransaction(() -> itemService.transition("PROJ-1", "startWork", null, "bob"));
-                itemService.update("PROJ-1", Map.of("version", version, "priority", "HIGH"), "alice");
+                inNewTransaction(() -> itemService.transition("PROJ-1", "startWork", null, caller("bob")));
+                itemService.update("PROJ-1", Map.of("version", version, "priority", "HIGH"), caller("alice"));
             })).isInstanceOf(OptimisticLockingFailureException.class);
 
             Item item = itemRepository.findByKey("PROJ-1").orElseThrow();
@@ -154,5 +156,9 @@ class ItemConcurrencyTest {
     private String engineStatus(Item item) {
         return taskService.createTaskQuery().taskTenantId(tenant).processInstanceId(item.getRunId())
                 .singleResult().getTaskDefinitionKey();
+    }
+
+    private static Caller caller(String username) {
+        return new Caller(username, Set.of(), false);
     }
 }
