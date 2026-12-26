@@ -38,8 +38,8 @@ public class NotificationController {
     }
 
     @PutMapping("/mark-read")
-    public void markRead(@RequestBody List<UUID> ids) {
-        notificationService.markAsRead(ids);
+    public void markRead(@RequestBody List<UUID> ids, @AuthenticationPrincipal Jwt jwt) {
+        notificationService.markAsRead(ids, jwt.getClaimAsString("preferred_username"));
     }
 
     @PutMapping("/mark-all-read")
