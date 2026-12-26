@@ -1,0 +1,112 @@
+package com.wfp.workflow;
+
+import com.wfp.security.context.TenantContext;
+import com.wfp.workflow.dto.CreateItemRequest;
+import com.wfp.workflow.dto.ProjectDto;
+import com.wfp.workflow.engine.Samples;
+import com.wfp.workflow.engine.flowable.DeploymentService;
+import com.wfp.workflow.entity.Item;
+import com.wfp.workflow.entity.Priority;
+import com.wfp.workflow.repository.ItemRepository;
+import com.wfp.workflow.service.ItemService;
+import com.wfp.workflow.service.ProjectService;
+import org.flowable.engine.RepositoryService;
+import org.flowable.engine.TaskService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class ItemConcurrencyTest {
+
+    @Autowired
+    private ItemService itemService;
+
+    @Autowired
+    private ProjectService projectService;
+
+    @Autowired
+    private DeploymentService deploymentService;
+
+    @Autowired
+    private RepositoryService repositoryService;
+
+    @Autowired
+    private TaskService taskService;
+
+    @Autowired
+    private ItemRepository itemRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private final String tenant = "tenant-" + UUID.randomUUID();
+
+    @BeforeEach
+    void createItem() {
+        TenantContext.runAs(tenant, () -> {
+            deploymentService.deploy("simple", null, Samples.xml("valid/simple"));
+            ProjectDto.ItemTypeDto task = new ProjectDto.ItemTypeDto();
+            task.setName("Task");
+            task.setWorkflowKey("simple");
+            ProjectDto project = new ProjectDto();
+            project.setKey("PROJ");
+            project.setName("Platform");
+            project.setItemTypes(List.of(task));
+            projectService.create(project, "admin");
+            CreateItemRequest item = new CreateItemRequest();
+            item.setProject("PROJ");
+            item.setType("Task");
+            item.setTitle("Fix login");
+            itemService.create(item, "alice");
+        });
+    }
+
+    @AfterEach
+    void deleteDeployments() {
+        repositoryService.createDeploymentQuery().deploymentTenantId(tenant).list()
+                .forEach(deployment -> repositoryService.deleteDeployment(deployment.getId(), true));
+    }
+
+    @Test
+    void anEditThatOverlapsATransitionFailsAndLeavesTheStatusInStepWithTheEngine() {
+        TenantContext.runAs(tenant, () -> {
+            assertThatThrownBy(() -> inNewTransaction(() -> {
+                int version = itemRepository.findByKey("PROJ-1").orElseThrow().getVersion();
+                inNewTransaction(() -> itemService.transition("PROJ-1", "startWork", null, "bob"));
+                itemService.update("PROJ-1", Map.of("version", version, "priority", "HIGH"), "alice");
+            })).isInstanceOf(OptimisticLockingFailureException.class);
+
+            Item item = itemRepository.findByKey("PROJ-1").orElseThrow();
+            assertThat(engineStatus(item)).isEqualTo("doing");
+            assertThat(item.getStatusKey()).isEqualTo("doing");
+            assertThat(item.getPriority()).isEqualTo(Priority.MEDIUM);
+        });
+    }
+
+    private void inNewTransaction(Runnable action) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        transaction.executeWithoutResult(status -> action.run());
+    }
+
+    private String engineStatus(Item item) {
+        return taskService.createTaskQuery().taskTenantId(tenant).processInstanceId(item.getRunId())
+                .singleResult().getTaskDefinitionKey();
+    }
+}

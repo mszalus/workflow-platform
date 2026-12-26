@@ -134,7 +134,7 @@ All endpoints require a valid JWT from Keycloak (except health checks).
 | POST | `/api/items` | Create a work item |
 | GET | `/api/items?project=...&assignee=...` | List work items |
 | GET | `/api/items/{key}` | Get a work item with its available transitions |
-| PATCH | `/api/items/{key}` | Change fixed or custom fields |
+| PATCH | `/api/items/{key}` | Change fixed or custom fields. Needs the `version` you loaded; returns 409 if the item changed since |
 | POST | `/api/items/{key}/transitions` | Move a work item to another status |
 | GET | `/api/items/{key}/history` | Status and field changes, newest first |
 | GET | `/api/items/{key}/attachments` | List a work item's files, newest first |

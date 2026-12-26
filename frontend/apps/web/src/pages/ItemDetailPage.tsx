@@ -11,6 +11,7 @@ import {
   deleteAttachment,
   downloadAttachment,
   getItem,
+  isConflict,
   listAttachments,
   listComments,
   listHistory,
@@ -38,6 +39,25 @@ function useItemSaver(itemKey: string) {
     queryClient.invalidateQueries({ queryKey: ['history', itemKey] });
     queryClient.invalidateQueries({ queryKey: ['items'] });
   };
+}
+
+function SaveFailure({ itemKey, error, onReloaded }: { itemKey: string; error: unknown; onReloaded: () => void }) {
+  const queryClient = useQueryClient();
+  const reload = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['item', itemKey] });
+    queryClient.invalidateQueries({ queryKey: ['history', itemKey] });
+    onReloaded();
+  };
+
+  if (!isConflict(error)) return <p role="alert">{apiErrorMessage(error)}</p>;
+  return (
+    <div role="alert">
+      <p>This item changed after you started editing. Reload it and enter your change again.</p>
+      <button type="button" onClick={reload}>
+        Discard my changes and reload
+      </button>
+    </div>
+  );
 }
 
 function WorkflowActions({ item }: { item: Item }) {
@@ -72,35 +92,38 @@ function WorkflowActions({ item }: { item: Item }) {
 
 function Description({ item }: { item: Item }) {
   const saveItem = useItemSaver(item.key);
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(item.description ?? '');
+  const [draft, setDraft] = useState<{ version: number; description: string } | null>(null);
   const save = useMutation({
-    mutationFn: () => updateItem(item.key, { description: text }),
+    mutationFn: (changes: { version: number; description: string }) => updateItem(item.key, changes),
     onSuccess: (updated) => {
       saveItem(updated);
-      setEditing(false);
+      setDraft(null);
     },
   });
+  const stopEditing = () => {
+    setDraft(null);
+    save.reset();
+  };
 
   return (
     <section style={panel}>
       <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Description</h2>
-      {editing ? (
+      {draft ? (
         <>
           <textarea
             aria-label="Description"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            value={draft.description}
+            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
             style={{ width: '100%', minHeight: 100 }}
           />
-          <button onClick={() => save.mutate()}>Save description</button>{' '}
-          <button onClick={() => setEditing(false)}>Cancel</button>
-          {save.isError && <p role="alert">{apiErrorMessage(save.error)}</p>}
+          <button onClick={() => save.mutate(draft)}>Save description</button>{' '}
+          <button onClick={stopEditing}>Cancel</button>
+          {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={stopEditing} />}
         </>
       ) : (
         <>
           <p style={{ whiteSpace: 'pre-wrap' }}>{item.description || 'No description.'}</p>
-          <button onClick={() => setEditing(true)}>Edit</button>
+          <button onClick={() => setDraft({ version: item.version, description: item.description ?? '' })}>Edit</button>
         </>
       )}
     </section>
@@ -244,19 +267,37 @@ function History({ itemKey }: { itemKey: string }) {
   );
 }
 
+interface DetailsForm {
+  version: number;
+  assignee: string;
+  priority: Priority;
+  fields: FieldValues;
+}
+
 function Details({ item }: { item: Item }) {
   const saveItem = useItemSaver(item.key);
-  const [assignee, setAssignee] = useState(item.assignee ?? '');
-  const [priority, setPriority] = useState(item.priority);
-  const [fields, setFields] = useState<FieldValues>(item.fields);
+  const [draft, setDraft] = useState<DetailsForm | null>(null);
+  const form = draft ?? {
+    version: item.version,
+    assignee: item.assignee ?? '',
+    priority: item.priority,
+    fields: item.fields,
+  };
   const { data: definitions = [] } = useQuery({
     queryKey: ['fieldDefinitions', item.project, item.type],
     queryFn: () => listFieldDefinitions(item.project, item.type),
   });
   const save = useMutation({
-    mutationFn: () => updateItem(item.key, { assignee: assignee.trim(), priority, fields }),
-    onSuccess: saveItem,
+    mutationFn: () => updateItem(item.key, { ...form, assignee: form.assignee.trim() }),
+    onSuccess: (updated) => {
+      saveItem(updated);
+      setDraft(null);
+    },
   });
+  const discardDraft = () => {
+    setDraft(null);
+    save.reset();
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();
@@ -266,13 +307,17 @@ function Details({ item }: { item: Item }) {
     <form onSubmit={submit} style={panel}>
       <label style={{ display: 'block', marginBottom: '0.5rem' }}>
         <div style={{ fontSize: '0.85rem' }}>Assignee</div>
-        <input value={assignee} onChange={(event) => setAssignee(event.target.value)} style={{ width: '100%' }} />
+        <input
+          value={form.assignee}
+          onChange={(event) => setDraft({ ...form, assignee: event.target.value })}
+          style={{ width: '100%' }}
+        />
       </label>
       <label style={{ display: 'block', marginBottom: '0.5rem' }}>
         <div style={{ fontSize: '0.85rem' }}>Priority</div>
         <select
-          value={priority}
-          onChange={(event) => setPriority(event.target.value as Priority)}
+          value={form.priority}
+          onChange={(event) => setDraft({ ...form, priority: event.target.value as Priority })}
           style={{ width: '100%' }}
         >
           {PRIORITIES.map((option) => (
@@ -294,14 +339,14 @@ function Details({ item }: { item: Item }) {
         <FieldInput
           key={definition.id}
           definition={definition}
-          value={fields[definition.fieldKey]}
-          onChange={(value) => setFields({ ...fields, [definition.fieldKey]: value })}
+          value={form.fields[definition.fieldKey]}
+          onChange={(value) => setDraft({ ...form, fields: { ...form.fields, [definition.fieldKey]: value } })}
         />
       ))}
       <button type="submit" disabled={save.isPending}>
         Save changes
       </button>
-      {save.isError && <p role="alert">{apiErrorMessage(save.error)}</p>}
+      {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={discardDraft} />}
     </form>
   );
 }
@@ -328,7 +373,7 @@ export default function ItemDetailPage() {
           <History itemKey={item.key} />
         </div>
         <div style={{ flex: 1 }}>
-          <Details key={item.updatedAt} item={item} />
+          <Details item={item} />
           <ItemDiagram versionId={item.workflowVersionId} statusId={item.statusId} />
         </div>
       </div>

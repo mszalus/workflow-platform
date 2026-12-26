@@ -49,6 +49,7 @@ erDiagram
 
     wf_item {
         uuid id PK
+        int version "NOT NULL, optimistic lock"
         string tenant_id "NOT NULL, filtered"
         string item_key "NOT NULL, unique per tenant (PROJ-12)"
         uuid project_id FK "NOT NULL"
