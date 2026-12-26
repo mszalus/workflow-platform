@@ -56,8 +56,8 @@ Sessions, branches, gates, review and subagents are described in [docs/engineeri
 |------|---------|
 | Open work | GitHub Issues: `gh issue list`. Milestones are the phases; the `process` label marks engineering-process work |
 | Architecture and the reasons behind it | [docs/architecture/](docs/architecture/): `concepts.md`, C4 diagrams, data model |
-| Designs for upcoming work | [docs/design/](docs/design/) |
-| Completed work and past decisions | [docs/project-history.md](docs/project-history.md). Read it only when a task needs that background |
+| Behaviour rules and designs for upcoming work | [docs/design/](docs/design/) |
+| Past decisions, their reasons and rejected options | [docs/decisions.md](docs/decisions.md) |
 | Build and run commands, API overview | [README.md](README.md) |
 | User and admin guides | `docs/user-manual.md`, `docs/admin-manual.md` |
 
