@@ -89,7 +89,7 @@ jobs:
         run: docker compose -f docker/docker-compose.yml config --quiet
 
       - name: Build service images
-        run: docker compose -f docker/docker-compose.yml build app
+        run: docker compose -f docker/docker-compose.yml build app web
 
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@v0.3.1
@@ -100,6 +100,7 @@ jobs:
         run: |
           IMAGES=(
             docker-app
+            docker-web
           )
           failed=()
           for image in "${IMAGES[@]}"; do
