@@ -67,7 +67,7 @@ The one thing to do next.
 | PR opened, updated or labelled | `claude-review` (Claude code review with a verdict) | `.github/workflows/claude-code-review.yml` | the merge, when the verdict is `BLOCK` |
 | PR opened or updated | `docker-build` (images and Trivy) | `.github/workflows/ci.yml` | the merge |
 | Push to `main` | The PR jobs | `.github/workflows/ci.yml` | nothing; a red run becomes an issue in the current Phase 0 milestone |
-| Weekly | OWASP dependency check, `npm audit` | `.github/workflows/security.yml` | nothing |
+| Weekly | OWASP dependency check, `npm audit` | `.github/workflows/security.yml` | nothing; a failed run opens an issue, or comments on the open one |
 
 - Both hooks skip the tests when every changed file is `*.md`, under `docs/` or under `.claude/`.
 - The hooks fire only for commands Claude runs, not for git in your own terminal. Branch protection is the safety net; the hooks exist to fail fast.
