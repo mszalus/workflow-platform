@@ -12,7 +12,7 @@ and `docs/design/`. This file covers only how we work.
 
 - Sessions share nothing but committed files and GitHub. A decision that is not written down in the repo or an issue does not exist for the other session.
 - A session reads `CLAUDE.md` and `.claude/` when it starts. After a process PR merges, restart the work sessions or tell them to re-read `CLAUDE.md` and this file.
-- A session handles one issue, on one branch, with one PR, in the main checkout. Then it stops: the owner merges and starts the next issue in a new session.
+- A session handles one issue, on one branch, with one PR, in the main checkout. After handover it watches the PR's checks (see "After handover"), then it stops: the owner merges and starts the next issue in a new session.
 - A session that starts on an issue first checks whether it already has a branch or a draft PR. If it does, it reads the PR description and reports the current state and the next step before doing anything else.
 - A worktree (`.claude/worktrees/`) is only for a second session running at the same time, or for a background session, which Claude Code requires to use one; either way it is one worktree per session, not per item.
 
@@ -91,6 +91,28 @@ Human attention goes to two checkpoints: approving the plan and reviewing the PR
 2. **Build.** The work session implements the plan and commits and pushes through the hooks.
 3. **Self-review.** For changes to security, tenancy, events or the database schema, run `/code-review` before marking the PR ready.
 4. **PR review.** The Claude review comments and gives a verdict, CI gates the merge, and the human reads the diff and merges. The merge closes the issue.
+
+### After handover
+
+Once the local gates pass, Claude marks the PR ready and says so right away, so the owner can review while the checks run. Claude then watches the required checks, including `claude-review`, in the background with `gh pr checks <n> --watch --required`. Start it only when the checks of the latest run are listed; before that it can exit early or report the previous run. Start it again after every push or re-run.
+
+| Result | What Claude does |
+|--------|------------------|
+| All green | Says so in one short message, then stops |
+| Simple failure: caused by the PR, with one obvious fix within the issue's scope | Says what failed, fixes it and pushes. Then says which commit is new and what changed, because the owner may already be reviewing |
+| Looks flaky | Re-runs the job once and says so |
+| Anything else | Changes nothing. Reports the cause, the options and a recommendation, and the owner decides |
+
+The owner decides, for example, when:
+
+- the fix changes behaviour, the approved plan or the scope
+- there is more than one reasonable fix
+- a test or a gate would have to be weakened, skipped or changed to pass
+- `claude-review` gives `BLOCK` and the finding is debatable
+- the cause is unclear, is outside the PR, or already exists on `main`
+- the first fix or the re-run did not work
+
+When in doubt, Claude asks.
 
 ### Claude review verdict
 
