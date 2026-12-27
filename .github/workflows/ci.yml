@@ -81,7 +81,6 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
-    needs: [backend-build, frontend-build]
     steps:
       - uses: actions/checkout@v7
 
@@ -90,6 +89,17 @@ jobs:
 
       - name: Build service images
         run: docker compose -f docker/docker-compose.yml build app web
+
+      - name: Save images
+        run: docker save docker-app docker-web | gzip > images.tar.gz
+
+      - name: Upload images
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-images
+          path: images.tar.gz
+          compression-level: 0
+          retention-days: 7
 
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@v0.3.1
@@ -114,7 +124,7 @@ jobs:
 
   acceptance-tests:
     runs-on: ubuntu-latest
-    needs: [backend-build, frontend-build]
+    needs: [backend-build, frontend-build, docker-build]
     steps:
       - uses: actions/checkout@v7
 
@@ -125,11 +135,16 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - name: Build backend Docker images
-        run: docker compose -f docker/docker-compose.yml build app
+      - name: Download images
+        uses: actions/download-artifact@v8
+        with:
+          name: docker-images
+
+      - name: Load images
+        run: docker load -i images.tar.gz
 
       - name: Start backend stack and wait until healthy
-        run: docker compose -f docker/docker-compose.yml up -d --wait --wait-timeout 600 postgres keycloak app
+        run: docker compose -f docker/docker-compose.yml up -d --no-build --wait --wait-timeout 600 postgres keycloak app
 
       - name: Run BDD acceptance tests
         run: ./gradlew :tests:bdd-acceptance:test
@@ -151,7 +166,7 @@ jobs:
 
   e2e-playwright:
     runs-on: ubuntu-latest
-    needs: [backend-build, frontend-build]
+    needs: [backend-build, frontend-build, docker-build]
     steps:
       - uses: actions/checkout@v7
 
@@ -168,11 +183,16 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: Build images
-        run: docker compose -f docker/docker-compose.yml build app web
+      - name: Download images
+        uses: actions/download-artifact@v8
+        with:
+          name: docker-images
+
+      - name: Load images
+        run: docker load -i images.tar.gz
 
       - name: Start stack and wait until healthy
-        run: docker compose -f docker/docker-compose.yml up -d --wait --wait-timeout 600 postgres keycloak app web
+        run: docker compose -f docker/docker-compose.yml up -d --no-build --wait --wait-timeout 600 postgres keycloak app web
 
       - name: Run Playwright E2E tests
         working-directory: e2e

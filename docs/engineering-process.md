@@ -65,7 +65,7 @@ The one thing to do next.
 | PR opened or updated | `acceptance-tests` (BDD against a fresh Docker stack) | `.github/workflows/ci.yml` | the merge |
 | PR opened or updated | `e2e-playwright` (Playwright against a fresh Docker stack) | `.github/workflows/ci.yml` | the merge |
 | PR opened, updated or labelled | `claude-review` (Claude code review with a verdict) | `.github/workflows/claude-code-review.yml` | the merge, when the verdict is `BLOCK` |
-| PR opened or updated | `docker-build` (images and Trivy) | `.github/workflows/ci.yml` | the merge |
+| PR opened or updated | `docker-build` (builds the images once for all jobs, and Trivy); `acceptance-tests` and `e2e-playwright` wait for it | `.github/workflows/ci.yml` | the merge |
 | Push to `main` | The PR jobs | `.github/workflows/ci.yml` | nothing; a red run becomes an issue in the current Phase 0 milestone |
 | Weekly | OWASP dependency check, `npm audit` | `.github/workflows/security.yml` | nothing; a failed run opens an issue, or comments on the open one |
 

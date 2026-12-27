@@ -11,6 +11,7 @@ Reasons are copied from the repo, issues, PRs or commits. Where none was written
 | GCP is frozen, not deleted (#139) | The owner wants to test on GCP once the rest of the work is done. Until then its files are not maintained, and drift is noted in #44 | Deleting the GCP files |
 | No separate reviewer that only looks for things to delete (#139) | The existing Claude review already checks PRs against `CLAUDE.md`. Reconsider after five PRs if leftovers still get through | A second reviewer |
 | Architecture diagrams are Mermaid files in `docs/architecture/` | Editable, version-controlled and rendered by GitHub | Not recorded |
+| CI builds the images once, in `docker-build`, and the test jobs load them (#172) | Three builds per run downloaded the same dependencies, and Maven Central refused some with status 429. All jobs now test the scanned image | Caching between runs, which needs a restructured Dockerfile; each run still downloads once. A failed build or scan also skips the test jobs |
 | Checkstyle runs without suppressions | Reason not recorded | Not recorded |
 
 ## Architecture
