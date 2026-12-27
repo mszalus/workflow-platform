@@ -94,7 +94,7 @@ Human attention goes to two checkpoints: approving the plan and reviewing the PR
 
 ### After handover
 
-Once the local gates pass, Claude marks the PR ready and says so right away, so the owner can review while the checks run. Claude then watches the required checks, including `claude-review`, in the background with `gh pr checks <n> --watch --required`. Start it only when the checks of the latest run are listed; before that it can exit early or report the previous run. Start it again after every push or re-run.
+Once the local gates pass, Claude marks the PR ready and says so right away, so the owner can review while the checks run. Claude then watches the required checks, including `claude-review`, in the background with `gh pr checks <n> --watch --required`. Start it only when the checks of the latest run are listed; before that it can exit early or report the previous run. Start it again after every push or re-run. Jobs that need the builds are listed only after the builds finish, so before reporting green, check that every required check (see "Branches and merging") is listed and passed.
 
 | Result | What Claude does |
 |--------|------------------|
