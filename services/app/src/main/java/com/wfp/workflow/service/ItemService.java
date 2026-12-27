@@ -2,6 +2,7 @@ package com.wfp.workflow.service;
 
 import com.wfp.common.dto.PagedResponse;
 import com.wfp.common.exception.BadRequestException;
+import com.wfp.common.exception.ForbiddenException;
 import com.wfp.common.exception.NotFoundException;
 import com.wfp.security.context.TenantContext;
 import com.wfp.workflow.dto.CreateItemRequest;
@@ -11,7 +12,6 @@ import com.wfp.workflow.engine.Status;
 import com.wfp.workflow.engine.StatusCategory;
 import com.wfp.workflow.engine.Step;
 import com.wfp.workflow.engine.Transition;
-import com.wfp.workflow.engine.WorkflowDescriptor;
 import com.wfp.workflow.engine.WorkflowEngine;
 import com.wfp.workflow.engine.WorkflowGraph;
 import com.wfp.workflow.engine.WorkflowRunListener;
@@ -79,7 +79,8 @@ public class ItemService implements WorkflowRunListener {
     }
 
     @Transactional
-    public ItemDto create(CreateItemRequest request, String actor) {
+    public ItemDto create(CreateItemRequest request, Caller caller) {
+        String actor = caller.username();
         String tenantId = TenantContext.requireCurrentTenantId();
         Project project = projectRepository.findByKeyForUpdate(request.getProject())
                 .orElseThrow(() -> new NotFoundException("Project", request.getProject()));
@@ -115,12 +116,12 @@ public class ItemService implements WorkflowRunListener {
         details.put("status", item.getStatusName());
         auditService.record("item.created", "ITEM", item.getKey(), actor, details);
         notifyAssignee(item, actor);
-        return flushedDto(item);
+        return flushedDto(item, caller);
     }
 
     @Transactional(readOnly = true)
-    public ItemDto get(String key) {
-        return toDto(requireItem(key), true);
+    public ItemDto get(String key, Caller caller) {
+        return withWorkflow(requireItem(key), caller);
     }
 
     @Transactional(readOnly = true)
@@ -135,12 +136,13 @@ public class ItemService implements WorkflowRunListener {
             spec = spec.and(ItemFilterSpecification.of(filter, currentUser));
         }
         Page<Item> items = itemRepository.findAll(spec, PageRequest.of(page, size, sortOf(sort)));
-        return PagedResponse.of(items.getContent().stream().map(item -> toDto(item, false)).toList(),
+        return PagedResponse.of(items.getContent().stream().map(item -> toDto(item).build()).toList(),
                 page, size, items.getTotalElements());
     }
 
     @Transactional
-    public ItemDto update(String key, Map<String, Object> changes, String actor) {
+    public ItemDto update(String key, Map<String, Object> changes, Caller caller) {
+        String actor = caller.username();
         Set<String> unknown = changes.keySet().stream()
                 .filter(field -> !EDITABLE.contains(field) && !VERSION.equals(field))
                 .collect(Collectors.toSet());
@@ -185,32 +187,37 @@ public class ItemService implements WorkflowRunListener {
         if (!Objects.equals(previousAssignee, item.getAssignee())) {
             notifyAssignee(item, actor);
         }
-        return flushedDto(item);
+        return flushedDto(item, caller);
     }
 
     @Transactional
-    public ItemDto transition(String key, String transitionId, String reason, String actor) {
-        Item item = requireItem(key);
+    public ItemDto transition(String key, String transitionId, String reason, Caller caller) {
+        Item item = requireItemToMove(key);
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             throw new BadRequestException(item.getKey() + " is closed");
         }
-        withCause(new Cause(actor, transitionId, reason),
+        requireCandidate(caller, currentStatus(item).candidateGroups(),
+                "move " + key + " out of " + item.getStatusName());
+        withCause(new Cause(caller.username(), transitionId, reason),
                 () -> engine.transition(item.getTenantId(), item.getRunId(), transitionId));
-        return flushedDto(item);
+        return flushedDto(item, caller);
     }
 
     @Transactional
-    public ItemDto completeStep(String key, String stepId, String reason, String actor) {
-        Item item = requireItem(key);
+    public ItemDto completeStep(String key, String stepId, String reason, Caller caller) {
+        Item item = requireItemToMove(key);
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             throw new BadRequestException(item.getKey() + " is closed");
         }
+        currentStatus(item).steps().stream()
+                .filter(step -> step.id().equals(stepId))
+                .forEach(step -> requireCandidate(caller, step.candidateGroups(), "complete " + step.name()));
         String statusName = item.getStatusName();
-        withCause(new Cause(actor, null, reason),
+        withCause(new Cause(caller.username(), null, reason),
                 () -> engine.completeStep(item.getTenantId(), item.getRunId(), stepId));
-        auditService.record("item.step.completed", "ITEM", item.getKey(), actor,
+        auditService.record("item.step.completed", "ITEM", item.getKey(), caller.username(),
                 Map.of("status", statusName, "step", stepId));
-        return flushedDto(item);
+        return flushedDto(item, caller);
     }
 
     @Override
@@ -218,10 +225,7 @@ public class ItemService implements WorkflowRunListener {
     public void statusEntered(String tenantId, UUID itemId, String statusId) {
         TenantContext.runAs(tenantId, () -> {
             Item item = itemRepository.findById(itemId).orElseThrow(() -> new NotFoundException("Item", itemId));
-            Status status = engine.describe(item.getWorkflowVersionId()).statuses().stream()
-                    .filter(candidate -> candidate.id().equals(statusId))
-                    .findFirst()
-                    .orElseThrow();
+            Status status = statusOf(item, statusId);
             moveTo(item, status.id(), status.name(), status.category());
         });
     }
@@ -301,9 +305,27 @@ public class ItemService implements WorkflowRunListener {
         }
     }
 
-    private ItemDto flushedDto(Item item) {
+    private ItemDto flushedDto(Item item, Caller caller) {
         itemRepository.flush();
-        return toDto(item, true);
+        return withWorkflow(item, caller);
+    }
+
+    private static void requireCandidate(Caller caller, List<String> candidateGroups, String action) {
+        if (!caller.mayActFor(candidateGroups)) {
+            throw new ForbiddenException("Only members of " + String.join(", ", candidateGroups)
+                    + " or an admin can " + action);
+        }
+    }
+
+    private Status currentStatus(Item item) {
+        return statusOf(item, item.getStatusKey());
+    }
+
+    private Status statusOf(Item item, String statusId) {
+        return engine.describe(item.getWorkflowVersionId()).statuses().stream()
+                .filter(status -> status.id().equals(statusId))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static void requireVersion(Item item, Object version) {
@@ -313,6 +335,11 @@ public class ItemService implements WorkflowRunListener {
         if (expected != item.getVersion()) {
             throw new ObjectOptimisticLockingFailureException(Item.class, item.getId());
         }
+    }
+
+    private Item requireItemToMove(String key) {
+        return itemRepository.findByKeyRequiringNoOverlappingChange(key)
+                .orElseThrow(() -> new NotFoundException("Item", key));
     }
 
     private Item requireItem(String key) {
@@ -393,7 +420,15 @@ public class ItemService implements WorkflowRunListener {
         return change;
     }
 
-    private ItemDto toDto(Item item, boolean withWorkflow) {
+    private ItemDto withWorkflow(Item item, Caller caller) {
+        return toDto(item)
+                .transitions(availableTransitions(item, caller))
+                .openSteps(openSteps(item, caller))
+                .statuses(workflowStatuses(item))
+                .build();
+    }
+
+    private ItemDto.ItemDtoBuilder toDto(Item item) {
         return ItemDto.builder()
                 .key(item.getKey())
                 .version(item.getVersion())
@@ -410,11 +445,7 @@ public class ItemService implements WorkflowRunListener {
                 .fields(item.getFields())
                 .workflowVersionId(item.getWorkflowVersionId())
                 .createdAt(item.getCreatedAt())
-                .updatedAt(item.getUpdatedAt())
-                .transitions(withWorkflow ? availableTransitions(item) : null)
-                .openSteps(withWorkflow ? openSteps(item) : null)
-                .statuses(withWorkflow ? workflowStatuses(item) : null)
-                .build();
+                .updatedAt(item.getUpdatedAt());
     }
 
     private List<ItemDto.WorkflowStatus> workflowStatuses(Item item) {
@@ -423,21 +454,24 @@ public class ItemService implements WorkflowRunListener {
                 .toList();
     }
 
-    private List<Step> openSteps(Item item) {
+    private List<Step> openSteps(Item item, Caller caller) {
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             return List.of();
         }
-        return engine.openSteps(item.getTenantId(), item.getRunId());
+        return engine.openSteps(item.getTenantId(), item.getRunId()).stream()
+                .filter(step -> caller.mayActFor(step.candidateGroups()))
+                .toList();
     }
 
-    private List<Transition> availableTransitions(Item item) {
+    private List<Transition> availableTransitions(Item item, Caller caller) {
         if (WorkflowGraph.END.equals(item.getStatusKey())) {
             return List.of();
         }
-        WorkflowDescriptor descriptor = engine.describe(item.getWorkflowVersionId());
-        Stream<Transition> fromStatus = descriptor.statuses().stream()
-                .filter(status -> status.id().equals(item.getStatusKey()))
-                .flatMap(status -> status.transitions().stream());
-        return Stream.concat(fromStatus, descriptor.anyStatusTransitions().stream()).toList();
+        Status status = currentStatus(item);
+        if (!caller.mayActFor(status.candidateGroups())) {
+            return List.of();
+        }
+        return Stream.concat(status.transitions().stream(),
+                engine.describe(item.getWorkflowVersionId()).anyStatusTransitions().stream()).toList();
     }
 }

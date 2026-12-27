@@ -12,6 +12,7 @@ import com.wfp.workflow.dto.ItemHistoryEntry;
 import com.wfp.workflow.dto.TransitionItemRequest;
 import com.wfp.workflow.entity.ItemAttachment;
 import com.wfp.workflow.service.AttachmentService;
+import com.wfp.workflow.service.Caller;
 import com.wfp.workflow.service.CommentService;
 import com.wfp.workflow.service.ItemHistoryService;
 import com.wfp.workflow.service.ItemService;
@@ -26,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +46,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -63,8 +67,8 @@ public class ItemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ItemDto create(@Valid @RequestBody CreateItemRequest request, @AuthenticationPrincipal Jwt jwt) {
-        return itemService.create(request, username(jwt));
+    public ItemDto create(@Valid @RequestBody CreateItemRequest request, JwtAuthenticationToken authentication) {
+        return itemService.create(request, caller(authentication));
     }
 
     @GetMapping
@@ -80,26 +84,26 @@ public class ItemController {
     }
 
     @GetMapping("/{key}")
-    public ItemDto get(@PathVariable String key) {
-        return itemService.get(key);
+    public ItemDto get(@PathVariable String key, JwtAuthenticationToken authentication) {
+        return itemService.get(key, caller(authentication));
     }
 
     @PatchMapping("/{key}")
     public ItemDto update(@PathVariable String key, @RequestBody Map<String, Object> changes,
-                          @AuthenticationPrincipal Jwt jwt) {
-        return itemService.update(key, changes, username(jwt));
+                          JwtAuthenticationToken authentication) {
+        return itemService.update(key, changes, caller(authentication));
     }
 
     @PostMapping("/{key}/transitions")
     public ItemDto transition(@PathVariable String key, @Valid @RequestBody TransitionItemRequest request,
-                              @AuthenticationPrincipal Jwt jwt) {
-        return itemService.transition(key, request.getTransitionId(), request.getReason(), username(jwt));
+                              JwtAuthenticationToken authentication) {
+        return itemService.transition(key, request.getTransitionId(), request.getReason(), caller(authentication));
     }
 
     @PostMapping("/{key}/steps")
     public ItemDto completeStep(@PathVariable String key, @Valid @RequestBody CompleteStepRequest request,
-                                @AuthenticationPrincipal Jwt jwt) {
-        return itemService.completeStep(key, request.getStepId(), request.getReason(), username(jwt));
+                                JwtAuthenticationToken authentication) {
+        return itemService.completeStep(key, request.getStepId(), request.getReason(), caller(authentication));
     }
 
     @GetMapping("/{key}/history")
@@ -148,6 +152,14 @@ public class ItemController {
     public void deleteAttachment(@PathVariable String key, @PathVariable UUID id, @AuthenticationPrincipal Jwt jwt,
                                  HttpServletRequest request) {
         attachmentService.delete(key, id, username(jwt), request.isUserInRole("ADMIN"));
+    }
+
+    private static Caller caller(JwtAuthenticationToken authentication) {
+        Jwt jwt = authentication.getToken();
+        List<String> groups = Objects.requireNonNullElse(jwt.getClaimAsStringList("groups"), List.of());
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        return new Caller(username(jwt), Set.copyOf(groups), admin);
     }
 
     private static String username(Jwt jwt) {

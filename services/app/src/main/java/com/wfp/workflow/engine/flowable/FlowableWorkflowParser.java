@@ -74,7 +74,7 @@ public class FlowableWorkflowParser {
 
     private Node toNode(FlowElement element, String parentId, String statusCategory) {
         List<String> candidateGroups = element instanceof UserTask userTask
-                ? List.copyOf(userTask.getCandidateGroups())
+                ? userTask.getCandidateGroups().stream().filter(group -> !group.isBlank()).toList()
                 : List.of();
         String attachedToId = element instanceof BoundaryEvent boundary ? boundary.getAttachedToRefId() : null;
         boolean multiInstance = element instanceof Activity activity && activity.getLoopCharacteristics() != null;

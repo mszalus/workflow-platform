@@ -11,7 +11,7 @@ A **work item** has a few fixed fields and any number of custom fields. Its life
 | Item fields, custom field values, comments, attachments | `wf_item`, `wf_comments`, `wf_item_attachment` | None. The engine only receives `itemId` |
 | Current status | Engine (token position) | `wf_item.status_key`, `status_name`, `status_category`, written in the same transaction when the engine enters a status |
 | Assignee | `wf_item.assignee` | None. Engine tasks stay unassigned because "my items" queries `wf_item` |
-| Candidate groups of a status | `flowable:candidateGroups` in the model | None. They are read from the model but not enforced (#158) |
+| Candidate groups of a status | `flowable:candidateGroups` in the model | None. A user's own groups come from the `groups` claim of the token |
 | Status history | `wf_item_transition` (from, to, flow, actor, time, workflow version, reason) | The audit log also records each move, and the History panel reads it from there |
 | Workflow definition | Engine repository | The parsed `WorkflowDescriptor` (statuses, transitions) is cached in memory and not persisted |
 | Process variables | `itemId`, plus a transient `transition` | None. Item fields are not copied into variables |
@@ -25,6 +25,8 @@ A **status** is a user task, or a subprocess that carries `wfp:statusCategory` (
 A **transition** is a named outgoing flow of the exclusive gateway directly after a user task status. Deploy sets the condition `${transition == '<flowId>'}` on each of those flows, replacing any existing one. A status with a single outgoing flow has one transition. An interrupting message event subprocess (for example *Cancel*) is a transition available from any status.
 
 A status subprocess is left by completing its steps, not by a transition. It offers no transitions; the item shows the open steps, and `POST /api/items/{key}/steps` completes one. When the last step finishes, the subprocess ends and its outgoing flow fires on its own. Deploy writes no conditions on a gateway after it, as with a gateway after a service task.
+
+**Who may act:** only members of a status's candidate groups may move an item out of it, including by a transition available from any status. Only members of a step's candidate groups may complete it. Without candidate groups anyone in the tenant may, and an admin always may. Others get a 403, and the item doesn't offer them the transition or step. A status subprocess has no candidate groups of its own, so a transition available from any status stays open to everyone there.
 
 **Rules:**
 1. Only these elements are allowed: start event, end event, user task, service task, exclusive gateway, subprocess, event subprocess with an interrupting message start, interrupting boundary timer. Parallel gateways are allowed only inside a status subprocess, and a status can't be multi-instance.

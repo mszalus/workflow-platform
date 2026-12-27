@@ -9,10 +9,12 @@ import com.wfp.workflow.entity.Item;
 import com.wfp.workflow.entity.Priority;
 import com.wfp.workflow.repository.ItemRepository;
 import com.wfp.workflow.service.AuditService;
+import com.wfp.workflow.service.Caller;
 import com.wfp.workflow.service.ItemService;
 import com.wfp.workflow.service.ProjectService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.TaskService;
+import org.flowable.task.api.Task;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -83,19 +86,8 @@ class ItemConcurrencyTest {
     void createItem() {
         TenantContext.runAs(tenant, () -> {
             deploymentService.deploy("simple", null, Samples.xml("valid/simple"));
-            ProjectDto.ItemTypeDto task = new ProjectDto.ItemTypeDto();
-            task.setName("Task");
-            task.setWorkflowKey("simple");
-            ProjectDto project = new ProjectDto();
-            project.setKey("PROJ");
-            project.setName("Platform");
-            project.setItemTypes(List.of(task));
-            projectService.create(project, "admin");
-            CreateItemRequest item = new CreateItemRequest();
-            item.setProject("PROJ");
-            item.setType("Task");
-            item.setTitle("Fix login");
-            itemService.create(item, "alice");
+            projectService.create(project("PROJ", "Task", "simple"), "admin");
+            itemService.create(item("PROJ", "Task"), caller("alice"));
         });
     }
 
@@ -110,14 +102,35 @@ class ItemConcurrencyTest {
         TenantContext.runAs(tenant, () -> {
             assertThatThrownBy(() -> inNewTransaction(() -> {
                 int version = itemRepository.findByKey("PROJ-1").orElseThrow().getVersion();
-                inNewTransaction(() -> itemService.transition("PROJ-1", "startWork", null, "bob"));
-                itemService.update("PROJ-1", Map.of("version", version, "priority", "HIGH"), "alice");
+                inNewTransaction(() -> itemService.transition("PROJ-1", "startWork", null, caller("bob")));
+                itemService.update("PROJ-1", Map.of("version", version, "priority", "HIGH"), caller("alice"));
             })).isInstanceOf(OptimisticLockingFailureException.class);
 
             Item item = itemRepository.findByKey("PROJ-1").orElseThrow();
             assertThat(engineStatus(item)).isEqualTo("doing");
             assertThat(item.getStatusKey()).isEqualTo("doing");
             assertThat(item.getPriority()).isEqualTo(Priority.MEDIUM);
+        });
+    }
+
+    @Test
+    void aStepThatOpensAfterTheGroupCheckReadTheItemIsNotCompleted() {
+        TenantContext.runAs(tenant, () -> {
+            deploymentService.deploy("approval", null,
+                    Samples.restricted("valid/approval-subprocess", "legal", "lawyers"));
+            projectService.create(project("APPR", "Request", "approval"), "admin");
+            itemService.create(item("APPR", "Request"), caller("alice"));
+
+            assertThatThrownBy(() -> inNewTransaction(() -> {
+                itemRepository.findByKey("APPR-1").orElseThrow();
+                inNewTransaction(() -> itemService.transition("APPR-1", "submit", null, caller("bob")));
+                itemService.completeStep("APPR-1", "legal", null, caller("alice"));
+            })).isInstanceOf(OptimisticLockingFailureException.class);
+
+            Item item = itemRepository.findByKey("APPR-1").orElseThrow();
+            assertThat(taskService.createTaskQuery().taskTenantId(tenant).processInstanceId(item.getRunId()).list())
+                    .extracting(Task::getTaskDefinitionKey)
+                    .containsExactlyInAnyOrder("legal", "finance");
         });
     }
 
@@ -154,5 +167,28 @@ class ItemConcurrencyTest {
     private String engineStatus(Item item) {
         return taskService.createTaskQuery().taskTenantId(tenant).processInstanceId(item.getRunId())
                 .singleResult().getTaskDefinitionKey();
+    }
+
+    private static ProjectDto project(String key, String typeName, String workflowKey) {
+        ProjectDto.ItemTypeDto type = new ProjectDto.ItemTypeDto();
+        type.setName(typeName);
+        type.setWorkflowKey(workflowKey);
+        ProjectDto project = new ProjectDto();
+        project.setKey(key);
+        project.setName("Platform");
+        project.setItemTypes(List.of(type));
+        return project;
+    }
+
+    private static CreateItemRequest item(String projectKey, String type) {
+        CreateItemRequest item = new CreateItemRequest();
+        item.setProject(projectKey);
+        item.setType(type);
+        item.setTitle("Fix login");
+        return item;
+    }
+
+    private static Caller caller(String username) {
+        return new Caller(username, Set.of(), false);
     }
 }

@@ -15,6 +15,11 @@ public final class Samples {
         return new FlowableWorkflowParser().parse(xml(sample));
     }
 
+    public static String restricted(String sample, String taskId, String candidateGroups) {
+        String task = "<userTask id=\"" + taskId + "\"";
+        return xml(sample).replace(task, task + " flowable:candidateGroups=\"" + candidateGroups + "\"");
+    }
+
     public static String xml(String sample) {
         try (InputStream in = Samples.class.getResourceAsStream("/workflows/" + sample + ".bpmn20.xml")) {
             if (in == null) {
