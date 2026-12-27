@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createTheme, MantineProvider } from '@mantine/core';
+import { createTheme, MantineProvider, v8CssVariablesResolver } from '@mantine/core';
 import '@mantine/core/styles.css';
 
 export const INK = '#172b4d';
@@ -28,8 +28,13 @@ const theme = createTheme({
   defaultRadius: 3,
   fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif",
   headings: { fontWeight: '500' },
+  components: { InputWrapper: { styles: { label: { fontWeight: 500 } } } },
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  return <MantineProvider theme={theme}>{children}</MantineProvider>;
+  return (
+    <MantineProvider theme={theme} cssVariablesResolver={v8CssVariablesResolver}>
+      {children}
+    </MantineProvider>
+  );
 }
