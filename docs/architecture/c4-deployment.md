@@ -42,7 +42,7 @@ architecture-beta
 | `wfp-postgres` | postgres:16-alpine | 5433 | 5432 | - |
 | `wfp-keycloak` | quay.io/keycloak/keycloak:26.8.2 | 8180 | 8080 | postgres (healthy) |
 | `wfp-tempo` | grafana/tempo:2.6.1 | 3200 | 3200 | - |
-| `wfp-otel-collector` | otel/opentelemetry-collector-contrib:0.113.0 | 4317, 4318, 8888 | 4317, 4318, 8888 | tempo (started) |
+| `wfp-otel-collector` | otel/opentelemetry-collector-contrib:0.113.0 | 4317, 4318 | 4317, 4318 | tempo (started) |
 | `wfp-prometheus` | prom/prometheus:v2.55.1 | 9090 | 9090 | - |
 | `wfp-grafana` | grafana/grafana:11.3.2 | 3000 | 3000 | prometheus, tempo (started) |
 | `wfp-app` | wfp/app | 8081 | 8081 | postgres (healthy), keycloak (started) |
