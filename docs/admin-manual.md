@@ -163,6 +163,8 @@ You can import existing BPMN 2.0 XML files into the visual editor:
 4. Review and edit the process in the visual editor
 5. Click **Deploy** to deploy it to the Flowable engine
 
+Deploying a workflow that uses status categories removes the assignee, owner, due date and priority from its user tasks, because items have their own assignee and priority. Keep the original file if another tool needs these values.
+
 Compatible sources for BPMN files include:
 - [Flowable GitHub repo](https://github.com/flowable/flowable-engine) — official samples (Vacation Request, Helpdesk, Review Sales Lead, etc.)
 - Any BPMN 2.0 compliant modeler (Camunda Modeler, Signavio, etc.)
@@ -176,7 +178,7 @@ Sample BPMN files are included in `e2e/samples/` for testing:
 
 ### Exporting BPMN Files
 
-Click **Export** to download the current diagram as a `.bpmn` XML file. This preserves all Flowable-specific properties (candidateGroups, async settings, etc.).
+Click **Export** to download the current diagram as a `.bpmn` XML file. This preserves the Flowable-specific properties in the diagram (candidateGroups, async settings, etc.).
 
 ### Editing Existing Workflows
 

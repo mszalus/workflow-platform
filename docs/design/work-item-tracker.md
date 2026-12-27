@@ -43,6 +43,7 @@ The validator and `describe()` both work on the engine-neutral `WorkflowGraph`, 
 - The properties panel has a status-category dropdown on user tasks and subprocesses (not event subprocesses).
 - On change (debounced) the editor calls `POST /api/workflow/workflows/validate`, which returns `[{elementId, rule, message}]`. Unreadable XML comes back as one violation with rule 0. The editor marks the offending elements and lists the problems; clicking one selects its element.
 - Deploy runs the same validator on tracker workflows (XML that sets a `wfp:statusCategory`) and rejects one with errors as a 400 whose `details.violations` lists them. Plain BPMN processes deploy unchecked.
+- Deploy removes `assignee`, `owner`, `dueDate` and `priority` from the user tasks of a tracker workflow. The app reads none of them, but Flowable evaluates them, and a value it can't resolve would block item creation.
 
 ## Moving open items to a new workflow version
 
