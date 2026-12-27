@@ -121,6 +121,7 @@
       "Bash(gunzip *)"
     ],
     "deny": [
+      "PowerShell",
       "Bash(gh pr merge*)",
       "Bash(git reset --hard*)",
       "Bash(git clean -fd*)",
