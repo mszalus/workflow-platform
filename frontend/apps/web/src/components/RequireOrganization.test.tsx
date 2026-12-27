@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThemeProvider } from '../theme';
 import RequireOrganization from './RequireOrganization';
 
 const auth = vi.hoisted(() => ({ tenantId: undefined as string | undefined, logout: vi.fn() }));
@@ -19,9 +20,11 @@ beforeEach(() => {
 describe('RequireOrganization', () => {
   it('shows the message instead of the app and makes no API calls without a tenant', () => {
     render(
-      <RequireOrganization>
-        <ApiCaller />
-      </RequireOrganization>,
+      <ThemeProvider>
+        <RequireOrganization>
+          <ApiCaller />
+        </RequireOrganization>
+      </ThemeProvider>,
     );
 
     expect(
@@ -36,9 +39,11 @@ describe('RequireOrganization', () => {
   it('renders the app with a tenant', () => {
     auth.tenantId = 'tenant-a';
     render(
-      <RequireOrganization>
-        <p>the app</p>
-      </RequireOrganization>,
+      <ThemeProvider>
+        <RequireOrganization>
+          <p>the app</p>
+        </RequireOrganization>
+      </ThemeProvider>,
     );
 
     expect(screen.getByText('the app')).toBeTruthy();

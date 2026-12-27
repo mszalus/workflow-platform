@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Group, Modal, Radio, Stack, Text, Title } from '@mantine/core';
 import type { UpgradeSummary } from '../admin/api';
 
 interface DeployDialogProps {
@@ -12,42 +13,44 @@ export default function DeployDialog({ summary, busy, onCancel, onDeploy }: Depl
   const [moveOpenItems, setMoveOpenItems] = useState(false);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.4)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 20,
-      }}
+    <Modal
+      opened
+      onClose={onCancel}
+      size={460}
+      withCloseButton={false}
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      centered
+      transitionProps={{ duration: 0 }}
+      attributes={{ content: { 'aria-label': `Deploy ${summary.workflowKey}` } }}
     >
-      <div
-        role="dialog"
-        aria-label={`Deploy ${summary.workflowKey}`}
-        style={{ background: '#fff', padding: '1.5rem', borderRadius: 4, width: 460 }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Deploy {summary.workflowKey}</h2>
-        <p>{summary.openItems} open items use this workflow.</p>
-        <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-          <input type="radio" name="openItems" checked={!moveOpenItems} onChange={() => setMoveOpenItems(false)} /> Keep
-          them on their current version
-        </label>
-        <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-          <input type="radio" name="openItems" checked={moveOpenItems} onChange={() => setMoveOpenItems(true)} /> Move
-          them to the new version
-        </label>
-        <p style={{ fontSize: '0.85rem', color: '#666' }}>
+      <Stack gap="md">
+        <Title order={2}>Deploy {summary.workflowKey}</Title>
+        <Text>{summary.openItems} open items use this workflow.</Text>
+        <Radio
+          name="openItems"
+          label="Keep them on their current version"
+          checked={!moveOpenItems}
+          onChange={() => setMoveOpenItems(false)}
+        />
+        <Radio
+          name="openItems"
+          label="Move them to the new version"
+          checked={moveOpenItems}
+          onChange={() => setMoveOpenItems(true)}
+        />
+        <Text size="sm" c="dimmed">
           Dry run: same status {summary.sameStatus} · walked back {summary.walkedBack} · reset {summary.reset}
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-          <button onClick={onCancel}>Cancel</button>
-          <button disabled={busy} onClick={() => onDeploy(moveOpenItems)}>
+        </Text>
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button disabled={busy} onClick={() => onDeploy(moveOpenItems)}>
             {busy ? 'Deploying...' : 'Deploy'}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

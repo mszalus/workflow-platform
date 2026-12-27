@@ -82,7 +82,7 @@ Greater-than and less-than on custom fields compare text, so dates in `YYYY-MM-D
 
 ## Creating an Item
 
-Click **+ Create** at the top right of any page.
+Click **+ Create** at the top of any page.
 
 ![Create item](screenshots/create-item.png)
 
@@ -102,7 +102,7 @@ Click an item's key to open it.
 - If the item changed after you started editing, your save is refused. Click **Discard my changes and reload**, then enter your change again.
 - **History** lists status changes and field changes, newest first.
 - **Attachments** holds files of up to 10 MB each. Click a file's name to download it. You can delete files you uploaded, and admins can delete any file. Uploaded files are not scanned for viruses.
-- Add a comment below the description. The reporter and assignee are notified, except whoever wrote it.
+- Add a comment under **Comments**, below the attachments. The reporter and assignee are notified, except whoever wrote it.
 - The diagram shows the workflow with the current status highlighted.
 
 ---

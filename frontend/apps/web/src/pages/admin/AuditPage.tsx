@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Button, Group, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { listAuditEntries } from '../../admin/api';
-import { apiErrorMessage } from '../../items/api';
+import ErrorMessage from '../../components/ErrorMessage';
 
 const PAGE_SIZE = 25;
-const cell = { padding: '0.4rem 0.5rem', textAlign: 'left' as const, borderBottom: '1px solid #e0e0e0' };
 
 interface AuditFilters {
   who: string;
@@ -40,62 +40,63 @@ export default function AuditPage() {
   };
 
   return (
-    <>
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: '1.4rem', margin: 0, flex: 1 }}>Audit log</h1>
-        <input
-          aria-label="Who"
-          placeholder="Who"
-          value={draft.who}
-          onChange={(e) => setFilter('who', e.target.value)}
-        />
-        <input
-          aria-label="What"
-          placeholder="What, e.g. item.created"
-          value={draft.what}
-          onChange={(e) => setFilter('what', e.target.value)}
-        />
-        <input aria-label="From" type="date" value={draft.from} onChange={(e) => setFilter('from', e.target.value)} />
-        <input aria-label="To" type="date" value={draft.to} onChange={(e) => setFilter('to', e.target.value)} />
-        <button onClick={apply}>Apply</button>
-      </div>
-      {error && <p role="alert">{apiErrorMessage(error)}</p>}
-      <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
-        <thead>
-          <tr>
-            {['When', 'Who', 'What', 'On', 'Details'].map((heading) => (
-              <th key={heading} style={cell}>
-                {heading}
-              </th>
+    <Stack gap={20}>
+      <Title order={1}>Audit log</Title>
+      <Paper withBorder p={20}>
+        <Group align="flex-end">
+          <TextInput label="Who" value={draft.who} onChange={(e) => setFilter('who', e.target.value)} />
+          <TextInput
+            label="What"
+            placeholder="e.g. item.created"
+            value={draft.what}
+            onChange={(e) => setFilter('what', e.target.value)}
+          />
+          <TextInput label="From" type="date" value={draft.from} onChange={(e) => setFilter('from', e.target.value)} />
+          <TextInput label="To" type="date" value={draft.to} onChange={(e) => setFilter('to', e.target.value)} />
+          <Button variant="light" ml="auto" onClick={apply}>
+            Apply
+          </Button>
+        </Group>
+      </Paper>
+      {error && <ErrorMessage error={error} />}
+      <Paper withBorder>
+        <Table horizontalSpacing="md" verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              {['When', 'Who', 'What', 'On', 'Details'].map((heading) => (
+                <Table.Th key={heading}>{heading}</Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {data?.content.map((entry) => (
+              <Table.Tr key={entry.id} style={{ whiteSpace: 'nowrap' }}>
+                <Table.Td>{new Date(entry.timestamp).toLocaleString()}</Table.Td>
+                <Table.Td>{entry.userId}</Table.Td>
+                <Table.Td>{entry.eventType}</Table.Td>
+                <Table.Td>{entry.entityId}</Table.Td>
+                <Table.Td fz="xs" style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>
+                  {JSON.stringify(entry.details)}
+                </Table.Td>
+              </Table.Tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data?.content.map((entry) => (
-            <tr key={entry.id}>
-              <td style={cell}>{new Date(entry.timestamp).toLocaleString()}</td>
-              <td style={cell}>{entry.userId}</td>
-              <td style={cell}>{entry.eventType}</td>
-              <td style={cell}>{entry.entityId}</td>
-              <td style={{ ...cell, fontSize: '0.8rem', wordBreak: 'break-all' }}>{JSON.stringify(entry.details)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {data?.content.length === 0 && <p>No audit entries match.</p>}
+          </Table.Tbody>
+        </Table>
+        {data?.content.length === 0 && <Text p="md">No audit entries match.</Text>}
+      </Paper>
       {data && data.totalPages > 1 && (
-        <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+        <Group gap="sm">
+          <Button variant="default" disabled={page === 0} onClick={() => setPage(page - 1)}>
             Previous
-          </button>
-          <span>
+          </Button>
+          <Text size="sm">
             Page {page + 1} of {data.totalPages}
-          </span>
-          <button disabled={data.last} onClick={() => setPage(page + 1)}>
+          </Text>
+          <Button variant="default" disabled={data.last} onClick={() => setPage(page + 1)}>
             Next
-          </button>
-        </div>
+          </Button>
+        </Group>
       )}
-    </>
+    </Stack>
   );
 }

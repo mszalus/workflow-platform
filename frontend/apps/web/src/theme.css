@@ -8,6 +8,12 @@
   text-decoration: underline;
 }
 
+/* Mantine fades disabled inputs below a readable contrast. */
+.mantine-Input-input:disabled {
+  opacity: 1;
+  color: var(--mantine-color-dimmed);
+}
+
 @media (max-width: 47.99em) {
   .mantine-Button-root:not([data-size^='compact']),
   .mantine-Input-wrapper .mantine-Input-input {

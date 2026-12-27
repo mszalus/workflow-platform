@@ -75,6 +75,7 @@ test.describe('Screenshot Capture', () => {
     await capture(page, 'admin-fields');
 
     await page.getByRole('link', { name: 'Audit log' }).click();
+    await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
     await expect(page.locator('tbody tr').first()).toBeVisible();
     await capture(page, 'admin-audit-log');
   });
