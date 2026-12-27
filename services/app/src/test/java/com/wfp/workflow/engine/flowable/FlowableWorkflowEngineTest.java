@@ -11,6 +11,8 @@ import org.flowable.engine.RepositoryService;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -121,6 +123,27 @@ class FlowableWorkflowEngineTest {
                 .doesNotContain("${transition == 'startWork'}", "${transition == 'toOpen'}",
                         "${transition == 'renamed'}")
                 .contains("${severity == 'High'}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "flowable:assignee=\"${nobody}\"",
+            "flowable:owner=\"${nobody}\"",
+            "flowable:dueDate=\"${dueDate}\"",
+            "flowable:priority=\"high\"",
+            "xmlns:activiti=\"http://activiti.org/bpmn\" activiti:assignee=\"${nobody}\"",
+            "flowable:assignee=\"${initiator}\"",
+            "flowable:assignee=\"bob\" flowable:dueDate=\"2030-01-01\" flowable:priority=\"50\""
+    })
+    void startsWhateverTheTaskAttributesTheAppDoesNotRead(String attributes) {
+        String bpmnXml = Samples.xml("valid/simple")
+                .replace("<startEvent id=\"start\"", "<startEvent id=\"start\" flowable:initiator=\"initiator\"")
+                .replace("<userTask id=\"open\"", "<userTask id=\"open\" " + attributes);
+        TenantContext.runAs(TENANT, () -> deploymentService.deploy("simple", null, bpmnXml));
+
+        WorkflowRun run = engine.start(TENANT, engine.latestVersion(TENANT, "simple"), itemId);
+
+        assertThat(run.runId()).isNotNull();
     }
 
     private WorkflowRun start(String sample, String workflowKey) {

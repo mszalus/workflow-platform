@@ -31,6 +31,10 @@ import java.util.stream.Collectors;
 
 class DeploymentXml {
 
+    private static final List<String> ENGINE_NAMESPACES =
+            List.of("http://flowable.org/bpmn", "http://activiti.org/bpmn");
+    private static final List<String> UNREAD_TASK_ATTRIBUTES = List.of("assignee", "owner", "dueDate", "priority");
+
     private final FlowableWorkflowParser parser = new FlowableWorkflowParser();
     private final TrackerProfileValidator validator = new TrackerProfileValidator();
 
@@ -47,6 +51,7 @@ class DeploymentXml {
                 throw new InvalidWorkflowException(violations);
             }
             setTransitionConditions(document, transitionFlowIds(graph));
+            removeUnreadTaskAttributes(document);
         }
         return serialize(document);
     }
@@ -81,6 +86,16 @@ class DeploymentXml {
                         qualified(flow.getPrefix(), "conditionExpression"));
                 condition.setTextContent("${transition == '" + flow.getAttribute("id") + "'}");
                 flow.appendChild(condition);
+            }
+        }
+    }
+
+    private static void removeUnreadTaskAttributes(Document document) {
+        NodeList tasks = document.getElementsByTagNameNS("*", "userTask");
+        for (int i = 0; i < tasks.getLength(); i++) {
+            Element task = (Element) tasks.item(i);
+            for (String namespace : ENGINE_NAMESPACES) {
+                UNREAD_TASK_ATTRIBUTES.forEach(attribute -> task.removeAttributeNS(namespace, attribute));
             }
         }
     }
