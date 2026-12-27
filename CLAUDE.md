@@ -20,8 +20,9 @@ When a change makes them more outdated, add a line to issue #44 instead. Keep th
 
 ## How we work
 
-- One issue per session, one branch, one PR. Then stop: the owner
-  merges and starts the next issue in a new session.
+- One issue per session, one branch, one PR. Hand over the PR, watch its
+  checks ("After handover" in docs/engineering-process.md), then stop: the
+  owner merges and starts the next issue in a new session.
 - Before writing code, give a plan of at most 10 lines: the cheapest
   option that solves it, what it gives up, and what you assumed
   matters to the owner. If a cheaper option gives most of the value,
