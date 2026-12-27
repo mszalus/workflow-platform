@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { apiErrorMessage, createItem, listFieldDefinitions, type FieldValues, type Priority } from '../items/api';
-import { PRIORITIES } from '../items/filters';
+import { Button, Group, Modal, NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { createItem, listFieldDefinitions, type FieldValues, type Priority } from '../items/api';
 import { useProjects } from '../projects/ProjectContext';
+import ErrorMessage from './ErrorMessage';
 import FieldInput from './FieldInput';
-
-const fullWidth = { width: '100%' };
+import PrioritySelect from './PrioritySelect';
+import { useIsPhone } from './useIsPhone';
 
 export default function CreateItemDialog({ onClose }: { onClose: () => void }) {
   const { projects, currentProject } = useProjects();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const isPhone = useIsPhone();
 
   const [projectKey, setProjectKey] = useState(currentProject?.key ?? '');
   const project = projects.find((candidate) => candidate.key === projectKey);
@@ -60,110 +62,78 @@ export default function CreateItemDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.4)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 20,
-      }}
+    <Modal
+      opened
+      onClose={onClose}
+      title="Create item"
+      size={480}
+      fullScreen={isPhone}
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      transitionProps={{ duration: 0 }}
+      closeButtonProps={{ 'aria-label': 'Close' }}
+      styles={{ title: { fontSize: '1.25rem', fontWeight: 500 } }}
     >
-      <form
-        role="dialog"
-        aria-label="Create item"
-        onSubmit={submit}
-        style={{
-          background: '#fff',
-          padding: '1.5rem',
-          borderRadius: 4,
-          width: 480,
-          maxHeight: '90vh',
-          overflow: 'auto',
-        }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: '1.2rem' }}>Create item</h2>
-        {projects.length === 0 ? (
-          <p>There are no projects yet. An admin needs to create one first.</p>
-        ) : (
-          <>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Project</div>
-              <select value={projectKey} onChange={(event) => changeProject(event.target.value)} style={fullWidth}>
-                {projects.map((candidate) => (
-                  <option key={candidate.key} value={candidate.key}>
-                    {candidate.key} - {candidate.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Type</div>
-              <select value={typeName} onChange={(event) => changeType(event.target.value)} style={fullWidth}>
-                {project?.itemTypes.map((type) => (
-                  <option key={type.name} value={type.name}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Title</div>
-              <input required value={title} onChange={(event) => setTitle(event.target.value)} style={fullWidth} />
-            </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Description</div>
-              <textarea
+      <form onSubmit={submit}>
+        <Stack gap={14}>
+          {projects.length === 0 ? (
+            <Text>There are no projects yet. An admin needs to create one first.</Text>
+          ) : (
+            <>
+              <NativeSelect
+                label="Project"
+                value={projectKey}
+                onChange={(event) => changeProject(event.target.value)}
+                data={projects.map(({ key, name }) => ({ value: key, label: `${key} - ${name}` }))}
+              />
+              <NativeSelect
+                label="Type"
+                value={typeName}
+                onChange={(event) => changeType(event.target.value)}
+                data={project?.itemTypes.map((type) => type.name)}
+              />
+              <TextInput
+                label="Title"
+                required
+                withAsterisk={false}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+              <Textarea
+                label="Description"
+                rows={3}
+                resize="vertical"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                style={fullWidth}
               />
-            </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Assignee</div>
-              <input
+              <TextInput
+                label="Assignee"
                 placeholder="username, or leave empty"
                 value={assignee}
                 onChange={(event) => setAssignee(event.target.value)}
-                style={fullWidth}
               />
-            </label>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.85rem' }}>Priority</div>
-              <select
-                value={priority}
-                onChange={(event) => setPriority(event.target.value as Priority)}
-                style={fullWidth}
-              >
-                {PRIORITIES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {definitions.map((definition) => (
-              <FieldInput
-                key={definition.id}
-                definition={definition}
-                value={fields[definition.fieldKey]}
-                onChange={(value) => setFields({ ...fields, [definition.fieldKey]: value })}
-              />
-            ))}
-          </>
-        )}
-        {create.isError && <p role="alert">{apiErrorMessage(create.error)}</p>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" disabled={projects.length === 0 || create.isPending}>
-            Create
-          </button>
-        </div>
+              <PrioritySelect value={priority} onChange={setPriority} />
+              {definitions.map((definition) => (
+                <FieldInput
+                  key={definition.id}
+                  definition={definition}
+                  value={fields[definition.fieldKey]}
+                  onChange={(value) => setFields({ ...fields, [definition.fieldKey]: value })}
+                />
+              ))}
+            </>
+          )}
+          {create.isError && <ErrorMessage error={create.error} />}
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={projects.length === 0 || create.isPending}>
+              Create
+            </Button>
+          </Group>
+        </Stack>
       </form>
-    </div>
+    </Modal>
   );
 }

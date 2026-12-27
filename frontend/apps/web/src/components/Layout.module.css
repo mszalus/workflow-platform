@@ -1,0 +1,18 @@
+.navLink {
+  min-height: 40px;
+  border-radius: 3px;
+}
+
+.navLink[data-active],
+.navLink[data-active]:hover {
+  background-color: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-weight: 600;
+  box-shadow: inset 4px 0 0 var(--mantine-primary-color-filled);
+}
+
+@media (max-width: 47.99em) {
+  .navLink {
+    min-height: 44px;
+  }
+}

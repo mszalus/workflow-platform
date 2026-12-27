@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from './theme';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ProjectProvider, type Project } from './projects/ProjectContext';
 
@@ -31,10 +31,12 @@ const itemNotification = {
 
 const openedItem = {
   key: 'PROJ-1',
+  type: 'Bug',
   title: 'Fix login',
   priority: 'LOW',
   reporter: 'user-b',
   statusName: 'Open',
+  statusCategory: 'OPEN',
   fields: {},
   createdAt: '2026-11-01T10:00:00Z',
   updatedAt: '2026-11-01T10:00:00Z',
@@ -108,6 +110,38 @@ describe('navigation', () => {
     renderApp('/admin/projects');
 
     expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+  });
+});
+
+describe('phone menu', () => {
+  const browserMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    window.matchMedia = (query) => ({ ...browserMatchMedia(query), matches: query.includes('max-width') });
+  });
+  afterEach(() => {
+    window.matchMedia = browserMatchMedia;
+  });
+
+  it('stays closed until its button is pressed, and holds the user', () => {
+    renderApp();
+    expect(screen.queryByRole('link', { name: 'Board' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    expect(screen.getByRole('link', { name: 'Board' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+    expect(screen.getByText('user-a · tenant-a')).toBeTruthy();
+  });
+
+  it('closes after choosing a page', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    fireEvent.click(screen.getByRole('link', { name: 'Items' }));
+
+    expect(screen.queryByRole('link', { name: 'Board' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy();
   });
 });
 

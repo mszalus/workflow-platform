@@ -1,12 +1,18 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { Anchor, Box, Button, Divider, Group, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useIsAdmin } from '../auth/useIsAdmin';
+import ErrorMessage from '../components/ErrorMessage';
 import FieldInput from '../components/FieldInput';
 import ItemDiagram from '../components/ItemDiagram';
+import ItemType from '../components/ItemType';
+import PersonAvatar from '../components/PersonAvatar';
+import PrioritySelect from '../components/PrioritySelect';
+import Section from '../components/Section';
+import StatusLabel from '../components/StatusLabel';
 import {
   addComment,
-  apiErrorMessage,
   completeStep,
   deleteAttachment,
   downloadAttachment,
@@ -25,11 +31,10 @@ import {
   type ItemHistoryEntry,
   type Priority,
 } from '../items/api';
-import { PRIORITIES } from '../items/filters';
 import { timeAgo } from '../items/timeAgo';
 import { useAuth } from '../shared-ui';
+import classes from './ItemDetailPage.module.css';
 
-const panel = { background: '#fff', padding: '1rem', borderRadius: 4, marginBottom: '1rem' };
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 function useItemSaver(itemKey: string) {
@@ -49,14 +54,16 @@ function SaveFailure({ itemKey, error, onReloaded }: { itemKey: string; error: u
     onReloaded();
   };
 
-  if (!isConflict(error)) return <p role="alert">{apiErrorMessage(error)}</p>;
+  if (!isConflict(error)) return <ErrorMessage error={error} />;
   return (
-    <div role="alert">
-      <p>This item changed after you started editing. Reload it and enter your change again.</p>
-      <button type="button" onClick={reload}>
+    <Stack role="alert" gap="xs" align="flex-start">
+      <Text size="sm" c="red">
+        This item changed after you started editing. Reload it and enter your change again.
+      </Text>
+      <Button variant="default" onClick={reload}>
         Discard my changes and reload
-      </button>
-    </div>
+      </Button>
+    </Stack>
   );
 }
 
@@ -73,20 +80,30 @@ function WorkflowActions({ item }: { item: Item }) {
   const failure = move.error ?? finishStep.error;
 
   return (
-    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap' }}>
-      <strong style={{ background: '#e3f2fd', padding: '0.2rem 0.6rem', borderRadius: 4 }}>{item.statusName}</strong>
+    <Group gap={12}>
+      <StatusLabel name={item.statusName} category={item.statusCategory} />
       {item.transitions?.map((transition) => (
-        <button key={transition.id} disabled={move.isPending} onClick={() => move.mutate(transition.id)}>
+        <Button
+          key={transition.id}
+          variant="default"
+          disabled={move.isPending}
+          onClick={() => move.mutate(transition.id)}
+        >
           {transition.name}
-        </button>
+        </Button>
       ))}
       {item.openSteps?.map((step) => (
-        <button key={step.id} disabled={finishStep.isPending} onClick={() => finishStep.mutate(step.id)}>
+        <Button
+          key={step.id}
+          variant="default"
+          disabled={finishStep.isPending}
+          onClick={() => finishStep.mutate(step.id)}
+        >
           Complete: {step.name}
-        </button>
+        </Button>
       ))}
-      {failure && <span role="alert">{apiErrorMessage(failure)}</span>}
-    </div>
+      {failure && <ErrorMessage error={failure} />}
+    </Group>
   );
 }
 
@@ -123,29 +140,45 @@ function Description({ item, draft, setDraft, onSaved }: EditorProps<Description
   };
 
   return (
-    <section style={panel}>
-      <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Description</h2>
+    <Section
+      title="Description"
+      action={
+        !draft && (
+          <Button
+            variant="default"
+            h={32}
+            onClick={() => setDraft({ version: item.version, description: item.description ?? '' })}
+          >
+            Edit
+          </Button>
+        )
+      }
+    >
       {draft ? (
         <>
-          <textarea
+          <Textarea
             aria-label="Description"
+            rows={6}
+            resize="vertical"
             value={draft.description}
             onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-            style={{ width: '100%', minHeight: 100 }}
           />
-          <button disabled={save.isPending} onClick={() => save.mutate(draft)}>
-            Save description
-          </button>{' '}
-          <button onClick={stopEditing}>Cancel</button>
+          <Group gap="xs">
+            <Button disabled={save.isPending} onClick={() => save.mutate(draft)}>
+              Save description
+            </Button>
+            <Button variant="default" onClick={stopEditing}>
+              Cancel
+            </Button>
+          </Group>
           {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={stopEditing} />}
         </>
       ) : (
-        <>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{item.description || 'No description.'}</p>
-          <button onClick={() => setDraft({ version: item.version, description: item.description ?? '' })}>Edit</button>
-        </>
+        <Text fz={15} lh={1.55} maw="70ch" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {item.description || 'No description.'}
+        </Text>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -183,27 +216,52 @@ function Attachments({ itemKey }: { itemKey: string }) {
   };
 
   return (
-    <section style={panel}>
-      <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Attachments</h2>
+    <Section title="Attachments">
       {attachments.map((file) => (
-        <div key={file.id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', padding: '0.2rem 0' }}>
-          <button onClick={() => download.mutate(file)}>{file.fileName}</button>
-          <span style={{ flex: 1, fontSize: '0.85rem', color: '#666' }}>
-            {formatSize(file.sizeBytes)} · {file.uploadedBy} · {timeAgo(file.uploadedAt)}
-          </span>
+        <Group key={file.id} gap={12} wrap="nowrap">
+          <Group gap="0 12px" flex={1} miw={0}>
+            <Anchor
+              component="button"
+              type="button"
+              size="sm"
+              fw={600}
+              mih={32}
+              ta="left"
+              style={{ overflowWrap: 'anywhere' }}
+              onClick={() => download.mutate(file)}
+            >
+              {file.fileName}
+            </Anchor>
+            <Text fz={13} c="dimmed">
+              {formatSize(file.sizeBytes)} · {file.uploadedBy} · {timeAgo(file.uploadedAt)}
+            </Text>
+          </Group>
           {(isAdmin || file.uploadedBy === username) && (
-            <button aria-label={`Delete ${file.fileName}`} onClick={() => confirmDelete(file)}>
+            <Button
+              variant="subtle"
+              color="gray"
+              h={32}
+              px="sm"
+              flex="none"
+              aria-label={`Delete ${file.fileName}`}
+              onClick={() => confirmDelete(file)}
+            >
               Delete
-            </button>
+            </Button>
           )}
-        </div>
+        </Group>
       ))}
-      <label style={{ display: 'block', marginTop: '0.5rem', fontSize: '0.85rem' }}>
-        Attach a file (up to 10 MB) <input type="file" disabled={upload.isPending} onChange={chooseFile} />
-      </label>
-      {tooLarge && <p role="alert">Files can be at most 10 MB</p>}
-      {failure && <p role="alert">{apiErrorMessage(failure)}</p>}
-    </section>
+      <Group component="label" gap="8px 12px" fz={13} c="dimmed">
+        Attach a file (up to 10 MB){' '}
+        <input type="file" className={classes.fileInput} disabled={upload.isPending} onChange={chooseFile} />
+      </Group>
+      {tooLarge && (
+        <Text role="alert" size="sm" c="red">
+          Files can be at most 10 MB
+        </Text>
+      )}
+      {failure && <ErrorMessage error={failure} />}
+    </Section>
   );
 }
 
@@ -227,31 +285,38 @@ function Comments({ itemKey }: { itemKey: string }) {
   };
 
   return (
-    <section style={panel}>
-      <h2 style={{ fontSize: '1rem', marginTop: 0 }}>Comments</h2>
+    <Section title="Comments">
       {comments.map((comment) => (
-        <div key={comment.id} style={{ borderBottom: '1px solid #eee', padding: '0.5rem 0' }}>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>
-            {comment.userId} · {timeAgo(comment.createdAt)}
-          </div>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{comment.content}</div>
-        </div>
+        <Group key={comment.id} gap={12} wrap="nowrap" align="flex-start">
+          <PersonAvatar username={comment.userId} size={32} />
+          <Box flex={1} miw={0}>
+            <Text fz={13} c="dimmed">
+              <Text span inherit fw={600} c="var(--mantine-color-text)">
+                {comment.userId}
+              </Text>{' '}
+              · {timeAgo(comment.createdAt)}
+            </Text>
+            <Text fz={15} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              {comment.content}
+            </Text>
+          </Box>
+        </Group>
       ))}
-      <form onSubmit={submit} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-        <input
+      <Group component="form" onSubmit={submit} gap="xs" wrap="nowrap">
+        <TextInput
           aria-label="Add a comment"
           placeholder="Add a comment..."
           required
           value={text}
           onChange={(event) => setText(event.target.value)}
-          style={{ flex: 1 }}
+          flex={1}
         />
-        <button type="submit" disabled={post.isPending}>
+        <Button type="submit" variant="default" disabled={post.isPending}>
           Post
-        </button>
-      </form>
-      {post.isError && <p role="alert">{apiErrorMessage(post.error)}</p>}
-    </section>
+        </Button>
+      </Group>
+      {post.isError && <ErrorMessage error={post.error} />}
+    </Section>
   );
 }
 
@@ -273,16 +338,34 @@ function History({ itemKey }: { itemKey: string }) {
   const { data: entries = [] } = useQuery({ queryKey: ['history', itemKey], queryFn: () => listHistory(itemKey) });
 
   return (
-    <section style={panel}>
-      <h2 style={{ fontSize: '1rem', marginTop: 0 }}>History</h2>
+    <Section title="History">
       {entries.map((entry, index) => (
-        <div key={index} style={{ display: 'flex', gap: '0.75rem', padding: '0.2rem 0', fontSize: '0.9rem' }}>
-          <span style={{ width: 70, color: '#666' }}>{timeAgo(entry.timestamp)}</span>
-          <span style={{ width: 90 }}>{entry.actor}</span>
-          <span style={{ flex: 1 }}>{describeChange(entry)}</span>
-        </div>
+        <Group key={index} gap="2px 12px" align="flex-start" fz="sm">
+          <Text inherit w={64} c="dimmed">
+            {timeAgo(entry.timestamp)}
+          </Text>
+          <Text inherit miw={72} fw={600}>
+            {entry.actor}
+          </Text>
+          <Text inherit flex="1 1 180px" miw={0} style={{ overflowWrap: 'anywhere' }}>
+            {describeChange(entry)}
+          </Text>
+        </Group>
       ))}
-    </section>
+    </Section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <Group gap={12} wrap="nowrap">
+      <Text component="dt" size="sm" w={80} c="dimmed">
+        {label}
+      </Text>
+      <Text component="dd" size="sm" m={0}>
+        {value}
+      </Text>
+    </Group>
   );
 }
 
@@ -314,50 +397,36 @@ function Details({ item, draft, setDraft, onSaved }: EditorProps<DetailsDraft>) 
   };
 
   return (
-    <form onSubmit={submit} style={panel}>
-      <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-        <div style={{ fontSize: '0.85rem' }}>Assignee</div>
-        <input
-          value={form.assignee}
-          onChange={(event) => setDraft({ ...form, assignee: event.target.value })}
-          style={{ width: '100%' }}
-        />
-      </label>
-      <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-        <div style={{ fontSize: '0.85rem' }}>Priority</div>
-        <select
-          value={form.priority}
-          onChange={(event) => setDraft({ ...form, priority: event.target.value as Priority })}
-          style={{ width: '100%' }}
-        >
-          {PRIORITIES.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+    <Section title="Details" className={classes.details}>
+      <form onSubmit={submit}>
+        <Stack gap={14} align="stretch">
+          <TextInput
+            label="Assignee"
+            value={form.assignee}
+            onChange={(event) => setDraft({ ...form, assignee: event.target.value })}
+          />
+          <PrioritySelect value={form.priority} onChange={(priority) => setDraft({ ...form, priority })} />
+          {definitions.map((definition) => (
+            <FieldInput
+              key={definition.id}
+              definition={definition}
+              value={form.fields[definition.fieldKey]}
+              onChange={(value) => setDraft({ ...form, fields: { ...form.fields, [definition.fieldKey]: value } })}
+            />
           ))}
-        </select>
-      </label>
-      <dl style={{ fontSize: '0.85rem', margin: '0.5rem 0' }}>
-        <dt>Reporter</dt>
-        <dd style={{ margin: 0 }}>{item.reporter}</dd>
-        <dt>Created</dt>
-        <dd style={{ margin: 0 }}>{item.createdAt.slice(0, 10)}</dd>
-        <dt>Updated</dt>
-        <dd style={{ margin: 0 }}>{timeAgo(item.updatedAt)}</dd>
-      </dl>
-      {definitions.map((definition) => (
-        <FieldInput
-          key={definition.id}
-          definition={definition}
-          value={form.fields[definition.fieldKey]}
-          onChange={(value) => setDraft({ ...form, fields: { ...form.fields, [definition.fieldKey]: value } })}
-        />
-      ))}
-      <button type="submit" disabled={save.isPending}>
-        Save changes
-      </button>
-      {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={discardDraft} />}
-    </form>
+          <Button type="submit" disabled={save.isPending} style={{ alignSelf: 'flex-start' }}>
+            Save changes
+          </Button>
+          {save.isError && <SaveFailure itemKey={item.key} error={save.error} onReloaded={discardDraft} />}
+        </Stack>
+      </form>
+      <Divider />
+      <Stack component="dl" gap={6} m={0}>
+        <Fact label="Reporter" value={item.reporter} />
+        <Fact label="Created" value={item.createdAt.slice(0, 10)} />
+        <Fact label="Updated" value={timeAgo(item.updatedAt)} />
+      </Stack>
+    </Section>
   );
 }
 
@@ -376,25 +445,32 @@ function ItemDetail({ item }: { item: Item }) {
   };
 
   return (
-    <>
-      <div style={{ color: '#666' }}>
-        {item.key} · {item.type}
-      </div>
-      <h1 style={{ fontSize: '1.4rem', margin: '0.25rem 0 0.75rem' }}>{item.title}</h1>
-      <WorkflowActions item={item} />
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-        <div style={{ flex: 2 }}>
-          <Description item={item} draft={descriptionDraft} setDraft={setDescriptionDraft} onSaved={finishSave} />
+    <Stack gap={20}>
+      <Stack gap={10}>
+        <Group gap={8} fz="sm" c="dimmed">
+          <Link to="/items">Items</Link>
+          <span>/</span>
+          <span>{item.key}</span>
+          <ItemType name={item.type} />
+        </Group>
+        <Title order={1} style={{ overflowWrap: 'anywhere' }}>
+          {item.title}
+        </Title>
+        <WorkflowActions item={item} />
+      </Stack>
+      <div className={classes.layout}>
+        <Description item={item} draft={descriptionDraft} setDraft={setDescriptionDraft} onSaved={finishSave} />
+        <Details item={item} draft={detailsDraft} setDraft={setDetailsDraft} onSaved={finishSave} />
+        <Stack gap="var(--section-gap)">
+          <Section title="Workflow">
+            <ItemDiagram versionId={item.workflowVersionId} statusId={item.statusId} />
+          </Section>
           <Attachments itemKey={item.key} />
           <Comments itemKey={item.key} />
           <History itemKey={item.key} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <Details item={item} draft={detailsDraft} setDraft={setDetailsDraft} onSaved={finishSave} />
-          <ItemDiagram versionId={item.workflowVersionId} statusId={item.statusId} />
-        </div>
+        </Stack>
       </div>
-    </>
+    </Stack>
   );
 }
 
@@ -402,8 +478,8 @@ export default function ItemDetailPage() {
   const { key = '' } = useParams();
   const { data: item, error } = useQuery({ queryKey: ['item', key], queryFn: () => getItem(key) });
 
-  if (error) return <p role="alert">{apiErrorMessage(error)}</p>;
-  if (!item) return <p>Loading...</p>;
+  if (error) return <ErrorMessage error={error} />;
+  if (!item) return <Text>Loading...</Text>;
 
   return <ItemDetail key={item.key} item={item} />;
 }

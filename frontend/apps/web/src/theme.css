@@ -1,0 +1,20 @@
+:where(a) {
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+}
+
+:where(a:hover) {
+  color: var(--mantine-color-brand-9);
+  text-decoration: underline;
+}
+
+@media (max-width: 47.99em) {
+  .mantine-Button-root:not([data-size^='compact']),
+  .mantine-Input-wrapper .mantine-Input-input {
+    min-height: 44px;
+  }
+
+  .mantine-Input-wrapper .mantine-Input-input {
+    font-size: 1rem;
+  }
+}
