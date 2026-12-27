@@ -104,6 +104,8 @@ To clear a `BLOCK`:
 - **Fix it.** Push a commit. The review runs again and gives a new verdict.
 - **Override it**, when the finding is wrong or you accept it. Add the `review-override` label to the PR: in the PR's right-hand sidebar under **Labels**, or with `gh pr edit <n> --add-label review-override`. The job runs again without a review, passes within a minute, and the PR can be merged. Say in a PR comment why you overrode it.
 
+Only the owner sets the label. Claude never does, by any route: it fixes the finding, or says in a PR comment why it thinks the finding is wrong and leaves the decision to the owner. `.claude/settings.json` denies the `gh pr edit` command; other routes, such as `gh api`, are not blocked.
+
 While the label is set, later pushes are still reviewed, but the verdict does not block. Remove the label (`gh pr edit <n> --remove-label review-override`) to make the review block again. Only people with triage access or higher can add labels.
 
 If the check fails with "posted no verdict", the review itself did not finish: re-run the job from the PR's **Checks** tab.
