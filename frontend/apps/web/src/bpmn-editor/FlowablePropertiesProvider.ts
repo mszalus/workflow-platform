@@ -91,15 +91,6 @@ function userTaskGroup(element: any) {
         element,
       },
       {
-        id: 'flowable-candidateUsers',
-        component: FlowableTextField,
-        isEdited: isTextFieldEntryEdited,
-        label: 'Candidate Users',
-        description: 'Comma-separated list of user IDs',
-        property: 'flowable:candidateUsers',
-        element,
-      },
-      {
         id: 'flowable-candidateGroups',
         component: FlowableTextField,
         isEdited: isTextFieldEntryEdited,

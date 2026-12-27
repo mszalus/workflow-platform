@@ -136,7 +136,6 @@ The properties panel includes Flowable-specific configuration:
 | Property         | Description                                         |
 |-----------------|-----------------------------------------------------|
 | Assignee        | User assigned to the task (e.g., `${initiator}`)    |
-| Candidate Users | Comma-separated list of candidate users             |
 | Candidate Groups| Comma-separated names of the Keycloak groups whose members may move an item out of the status, or complete the step. Empty means everyone; admins always may |
 | Form Key        | Form identifier for custom rendering                |
 | Due Date        | Task deadline expression                            |
