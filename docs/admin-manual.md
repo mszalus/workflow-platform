@@ -332,7 +332,7 @@ The optional `observability` profile adds four more. Start them with `docker com
 
 | Container          | Port  | Description            |
 |-------------------|-------|------------------------|
-| wfp-otel-collector | 4317, 4318, 8888 | Receives traces from app |
+| wfp-otel-collector | 4317, 4318 | Receives traces from app |
 | wfp-tempo         | 3200  | Trace storage          |
 | wfp-prometheus    | 9090  | Metrics                |
 | wfp-grafana       | 3000  | Dashboards for traces and metrics |

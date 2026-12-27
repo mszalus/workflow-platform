@@ -70,7 +70,6 @@ services:
     ports:
       - "4317:4317"   # OTLP gRPC  — services send traces here
       - "4318:4318"   # OTLP HTTP  — services send traces here
-      - "8888:8888"   # Collector internal metrics (scraped by Prometheus)
     depends_on:
       - tempo
 
