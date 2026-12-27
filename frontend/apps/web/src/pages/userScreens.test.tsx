@@ -395,6 +395,20 @@ describe('Item detail', () => {
     expect(await screen.findByText('Clearer')).toBeTruthy();
   });
 
+  it('opens the newest description for editing after a cancelled edit', async () => {
+    api.post.mockResolvedValue({ data: item({ version: 4, statusName: 'Doing', description: 'Theirs' }) });
+    renderAt('/items/PROJ-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Discarded' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start work' }));
+    await screen.findByText('Theirs');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(screen.getByLabelText('Description')).toHaveProperty('value', 'Theirs');
+  });
+
   it('sends the new version when saving again', async () => {
     api.patch.mockResolvedValue({ data: item({ version: 4, priority: 'HIGH' }) });
     renderAt('/items/PROJ-1');
