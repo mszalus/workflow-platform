@@ -123,6 +123,7 @@
     "deny": [
       "PowerShell",
       "Bash(gh pr merge*)",
+      "Bash(gh pr edit*--add-label*review-override*)",
       "Bash(git reset --hard*)",
       "Bash(git clean -fd*)",
       "Bash(rm -rf /*)",
