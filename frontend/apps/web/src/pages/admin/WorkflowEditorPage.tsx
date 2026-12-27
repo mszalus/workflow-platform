@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Box, Button, Group, List, Paper, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { apiClient } from '../../shared-ui';
 import { BpmnEditor, type Violation } from '../../bpmn-editor';
 import type { AxiosError } from 'axios';
@@ -103,56 +104,68 @@ export default function WorkflowEditorPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 7.5rem)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-        <h1 style={{ fontSize: '1.4rem', margin: 0, flex: 1 }}>Workflow editor</h1>
+    <Stack gap="sm" h="calc(100vh - 7.5rem)">
+      <Group gap="xs">
+        <Title order={1} flex={1}>
+          Workflow editor
+        </Title>
         <input
           ref={fileInput}
           aria-label="Import file"
           type="file"
           accept=".bpmn,.xml,.bpmn20.xml"
           onChange={importFile}
-          style={{ display: 'none' }}
+          hidden
         />
-        <button onClick={() => fileInput.current?.click()}>Import BPMN</button>
-        <button disabled={!xml} onClick={() => xml && downloadBpmn(name, xml)}>
+        <Button variant="default" onClick={() => fileInput.current?.click()}>
+          Import BPMN
+        </Button>
+        <Button variant="default" disabled={!xml} onClick={() => xml && downloadBpmn(name, xml)}>
           Export
-        </button>
-        <input
+        </Button>
+        <TextInput
           aria-label="Workflow name"
           placeholder="Workflow name"
           value={name}
           onChange={(event) => setTypedName(event.target.value)}
         />
-        <button disabled={!xml || !name || deploy.isPending} onClick={startDeploy}>
+        <Button disabled={!xml || !name || deploy.isPending} onClick={startDeploy}>
           {deploy.isPending ? 'Deploying...' : 'Deploy'}
-        </button>
-      </div>
-      <div style={{ flex: 1, minHeight: 0, background: '#fff' }}>
+        </Button>
+      </Group>
+      <Box flex={1} mih={0} bg="white">
         <BpmnEditor xml={xml} onXmlChange={setXml} violations={violations} selectRequest={selectRequest} />
-      </div>
-      <div style={{ maxHeight: '25vh', overflowY: 'auto', padding: '0.5rem 0' }}>
-        {deployError && <div role="alert">Deploy failed: {deployError}</div>}
-        {validationError && (
-          <div role="alert">
-            Couldn't check the workflow ({validationError}); the problems below may be out of date.
-          </div>
+      </Box>
+      <Paper withBorder px={20} py="sm" mah="25vh" style={{ overflowY: 'auto' }}>
+        {deployError && (
+          <Text role="alert" size="sm" c="red">
+            Deploy failed: {deployError}
+          </Text>
         )}
-        <strong>Problems ({violations.length})</strong>
-        <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.25rem' }}>
+        {validationError && (
+          <Text role="alert" size="sm" c="red">
+            Couldn't check the workflow ({validationError}); the problems below may be out of date.
+          </Text>
+        )}
+        <Title order={2}>Problems ({violations.length})</Title>
+        <List size="sm">
           {violations.map((violation, index) => (
-            <li key={`${violation.elementId}-${violation.rule}-${index}`}>
-              <button
+            <List.Item key={`${violation.elementId}-${violation.rule}-${index}`}>
+              <UnstyledButton
+                fz="inherit"
                 onClick={() => violation.elementId && setSelectRequest({ elementId: violation.elementId })}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
               >
                 {violation.message}{' '}
-                {violation.rule > 0 && <span style={{ color: '#777' }}>(rule {violation.rule})</span>}
-              </button>
-            </li>
+                {violation.rule > 0 && (
+                  <Text span inherit c="dimmed">
+                    (rule {violation.rule})
+                  </Text>
+                )}
+              </UnstyledButton>
+            </List.Item>
           ))}
-        </ul>
-      </div>
+        </List>
+      </Paper>
       {pendingUpgrade && (
         <DeployDialog
           summary={pendingUpgrade}
@@ -161,6 +174,6 @@ export default function WorkflowEditorPage() {
           onDeploy={(moveItems) => deploy.mutate(moveItems)}
         />
       )}
-    </div>
+    </Stack>
   );
 }

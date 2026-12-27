@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Group, NativeSelect, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { createProject, listWorkflows, updateProject } from '../../admin/api';
-import { apiErrorMessage } from '../../items/api';
+import ErrorMessage from '../../components/ErrorMessage';
 import { useProjects, type Project } from '../../projects/ProjectContext';
-
-const cell = { padding: '0.4rem 0.5rem', textAlign: 'left' as const, borderBottom: '1px solid #e0e0e0' };
 
 interface ItemTypeRow {
   id: number;
@@ -48,66 +47,83 @@ function ProjectForm({ project, onDone }: { project?: Project; onDone: () => voi
   };
 
   return (
-    <form
+    <Paper
+      component="form"
+      withBorder
+      p={20}
       onSubmit={submit}
       aria-label={project ? `Edit project ${project.key}` : 'New project'}
-      style={{ background: '#fff', padding: '1rem', borderRadius: 4, marginBottom: '1rem' }}
     >
-      <label>
-        Key <input required disabled={!!project} value={key} onChange={(event) => setKey(event.target.value)} />
-      </label>{' '}
-      <label>
-        Name <input required value={name} onChange={(event) => setName(event.target.value)} />
-      </label>
-      <h2 style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>Item types</h2>
-      {workflows.length === 0 && <p>Deploy a workflow first: every item type needs one.</p>}
-      {rows.map((row) => (
-        <div key={row.id} style={{ marginBottom: '0.25rem' }}>
-          <input
-            aria-label="Item type name"
+      <Stack gap={14}>
+        <Group align="flex-start">
+          <TextInput
+            label="Key"
             required
-            disabled={row.saved}
-            value={row.name}
-            onChange={(event) => updateRow(row.id, { name: event.target.value })}
-          />{' '}
-          uses workflow{' '}
-          <select
-            aria-label="Workflow"
+            withAsterisk={false}
+            disabled={!!project}
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+          />
+          <TextInput
+            label="Name"
             required
-            disabled={row.saved}
-            value={row.workflowKey}
-            onChange={(event) => updateRow(row.id, { workflowKey: event.target.value })}
-          >
-            <option value="" />
-            {row.saved && !workflows.some((workflow) => workflow.key === row.workflowKey) && (
-              <option value={row.workflowKey}>{row.workflowKey}</option>
+            withAsterisk={false}
+            flex={1}
+            maw={400}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Group>
+        <Title order={2}>Item types</Title>
+        {workflows.length === 0 && <Text size="sm">Deploy a workflow first: every item type needs one.</Text>}
+        {rows.map((row) => (
+          <Group key={row.id} gap="xs">
+            <TextInput
+              aria-label="Item type name"
+              required
+              disabled={row.saved}
+              value={row.name}
+              onChange={(event) => updateRow(row.id, { name: event.target.value })}
+            />
+            <Text size="sm">uses workflow</Text>
+            <NativeSelect
+              aria-label="Workflow"
+              required
+              disabled={row.saved}
+              value={row.workflowKey}
+              onChange={(event) => updateRow(row.id, { workflowKey: event.target.value })}
+            >
+              <option value="" />
+              {row.saved && !workflows.some((workflow) => workflow.key === row.workflowKey) && (
+                <option value={row.workflowKey}>{row.workflowKey}</option>
+              )}
+              {workflows.map((workflow) => (
+                <option key={workflow.key} value={workflow.key}>
+                  {workflow.builtIn ? `${workflow.key} (built-in)` : workflow.key}
+                </option>
+              ))}
+            </NativeSelect>
+            {rows.length > 1 && (
+              <Button variant="default" onClick={() => setRows(rows.filter((other) => other.id !== row.id))}>
+                Remove
+              </Button>
             )}
-            {workflows.map((workflow) => (
-              <option key={workflow.key} value={workflow.key}>
-                {workflow.builtIn ? `${workflow.key} (built-in)` : workflow.key}
-              </option>
-            ))}
-          </select>{' '}
-          {rows.length > 1 && (
-            <button type="button" onClick={() => setRows(rows.filter((other) => other.id !== row.id))}>
-              Remove
-            </button>
-          )}
-        </div>
-      ))}
-      <button type="button" onClick={addRow}>
-        + Add item type
-      </button>
-      {save.isError && <p role="alert">{apiErrorMessage(save.error)}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
-        <button type="submit" disabled={save.isPending}>
-          Save
-        </button>
-      </div>
-    </form>
+          </Group>
+        ))}
+        <Button variant="default" onClick={addRow} style={{ alignSelf: 'flex-start' }}>
+          + Add item type
+        </Button>
+        {save.isError && <ErrorMessage error={save.error} />}
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            Save
+          </Button>
+        </Group>
+      </Stack>
+    </Paper>
   );
 }
 
@@ -131,37 +147,44 @@ export default function ProjectsPage() {
   };
 
   return (
-    <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-        <h1 style={{ fontSize: '1.4rem', margin: 0 }}>Projects</h1>
-        <button onClick={startCreating}>+ New project</button>
-      </div>
+    <Stack gap={20}>
+      <Group justify="space-between">
+        <Title order={1}>Projects</Title>
+        <Button onClick={startCreating}>+ New project</Button>
+      </Group>
       {creating && <ProjectForm onDone={closeForm} />}
       {editedProject && <ProjectForm key={editedProject.key} project={editedProject} onDone={closeForm} />}
-      <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
-        <thead>
-          <tr>
-            <th style={cell}>Key</th>
-            <th style={cell}>Name</th>
-            <th style={cell}>Item types -&gt; workflow</th>
-            <th style={cell} />
-          </tr>
-        </thead>
-        <tbody>
-          {projects.map((project) => (
-            <tr key={project.key}>
-              <td style={cell}>{project.key}</td>
-              <td style={cell}>{project.name}</td>
-              <td style={cell}>{project.itemTypes.map((type) => `${type.name} -> ${type.workflowKey}`).join(', ')}</td>
-              <td style={cell}>
-                <button aria-label={`Edit ${project.key}`} onClick={() => startEditing(project.key)}>
-                  Edit
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
+      <Paper withBorder>
+        <Table horizontalSpacing="md" verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Key</Table.Th>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Item types -&gt; workflow</Table.Th>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {projects.map((project) => (
+              <Table.Tr key={project.key}>
+                <Table.Td>{project.key}</Table.Td>
+                <Table.Td>{project.name}</Table.Td>
+                <Table.Td>{project.itemTypes.map((type) => `${type.name} -> ${type.workflowKey}`).join(', ')}</Table.Td>
+                <Table.Td ta="right">
+                  <Button
+                    variant="default"
+                    size="xs"
+                    aria-label={`Edit ${project.key}`}
+                    onClick={() => startEditing(project.key)}
+                  >
+                    Edit
+                  </Button>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Paper>
+    </Stack>
   );
 }
