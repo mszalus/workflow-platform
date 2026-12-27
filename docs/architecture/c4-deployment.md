@@ -4,7 +4,7 @@ Deployment topologies: Docker Compose (local dev), Kubernetes with Helm, and GCP
 
 ## Docker Compose Deployment
 
-Local development stack — 8 containers on a single Docker host.
+Local development stack on a single Docker host: 4 containers, plus 4 in the optional `observability` profile.
 
 ```mermaid
 architecture-beta
@@ -14,7 +14,7 @@ architecture-beta
         service postgres(database)[PostgreSQL 16] in infra
         service keycloak(server)[Keycloak 26] in infra
 
-    group observability(server)[Observability] in dockerHost
+    group observability(server)[Observability profile] in dockerHost
         service otel(server)[OTel Collector] in observability
         service tempo(database)[Tempo] in observability
         service prometheus(database)[Prometheus] in observability
@@ -45,7 +45,7 @@ architecture-beta
 | `wfp-otel-collector` | otel/opentelemetry-collector-contrib:0.113.0 | 4317, 4318, 8888 | 4317, 4318, 8888 | tempo (started) |
 | `wfp-prometheus` | prom/prometheus:v2.55.1 | 9090 | 9090 | - |
 | `wfp-grafana` | grafana/grafana:11.3.2 | 3000 | 3000 | prometheus, tempo (started) |
-| `wfp-app` | wfp/app | 8081 | 8081 | postgres (healthy), keycloak, otel-collector (started) |
+| `wfp-app` | wfp/app | 8081 | 8081 | postgres (healthy), keycloak (started) |
 | `wfp-web` | wfp/web | 5175 | 8080 | app (started) |
 
 ### Startup Order
@@ -56,7 +56,6 @@ flowchart LR
     PG --> WF[App]
     KC --> WF
     TEMPO[Tempo] --> OTEL[OTel Collector]
-    OTEL --> WF
     WF --> WEB[Tracker app]
     TEMPO --> GRAF[Grafana]
     PROM[Prometheus] --> GRAF
