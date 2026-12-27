@@ -123,27 +123,6 @@ erDiagram
         int PRIORITY_
     }
 
-    ACT_HI_PROCINST {
-        string ID_ PK
-        string PROC_DEF_ID_ FK
-        string BUSINESS_KEY_
-        string START_USER_ID_
-        timestamp START_TIME_
-        timestamp END_TIME_
-        string TENANT_ID_
-    }
-
-    ACT_HI_TASKINST {
-        string ID_ PK
-        string PROC_INST_ID_
-        string PROC_DEF_ID_ FK
-        string NAME_
-        string ASSIGNEE_
-        timestamp START_TIME_
-        timestamp END_TIME_
-        string TENANT_ID_
-    }
-
     %% ============================================================
     %% CUSTOM FIELDS (workflow schema, app)
     %% ============================================================
@@ -213,8 +192,6 @@ erDiagram
     ACT_RE_DEPLOYMENT ||--o{ ACT_RE_PROCDEF : "contains"
     ACT_RE_PROCDEF ||--o{ ACT_RU_EXECUTION : "instances"
     ACT_RE_PROCDEF ||--o{ ACT_RU_TASK : "tasks"
-    ACT_RE_PROCDEF ||--o{ ACT_HI_PROCINST : "history"
-    ACT_RE_PROCDEF ||--o{ ACT_HI_TASKINST : "history"
     ACT_RU_EXECUTION ||--o{ ACT_RU_TASK : "has"
 
     %% Work item relationships
@@ -294,4 +271,4 @@ There are no physical foreign keys across schemas. Services reference each other
 - **Adding a new entity**: Add it to the ER diagram in the appropriate schema section. Use `@Filter` (not `@FilterDef`) if the service already has a `@FilterDef` entity. Add a row to the Schema Overview table.
 - **Adding a physical FK across schemas**: This would couple services at the database level — the current design deliberately avoids this. If you need it, document the trade-off.
 - **Adding a new field type**: Add the value to the `FieldType` enum and update the Enumerations table above.
-- **Flowable tables**: Only the most relevant `ACT_*` tables are shown. Flowable manages ~60 tables total (`ACT_RE_*` for repository, `ACT_RU_*` for runtime, `ACT_HI_*` for history, `ACT_GE_*` for general). See [Flowable docs](https://www.flowable.com/open-source/docs/bpmn/ch03-Configuration#database-table-names-explained) for the full schema.
+- **Flowable tables**: Only the most relevant `ACT_*` tables are shown. Flowable manages ~60 tables total (`ACT_RE_*` for repository, `ACT_RU_*` for runtime, `ACT_HI_*` for history, which stay empty because history is off, `ACT_GE_*` for general). See [Flowable docs](https://www.flowable.com/open-source/docs/bpmn/ch03-Configuration#database-table-names-explained) for the full schema.
