@@ -1,0 +1,37 @@
+.layout {
+  --section-gap: 20px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  grid-template-rows: auto 1fr;
+  gap: var(--section-gap);
+  align-items: start;
+}
+
+.details {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.fileInput {
+  max-width: 100%;
+  font: inherit;
+}
+
+@media (max-width: 61.99em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .details {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .layout {
+    --section-gap: 16px;
+  }
+}

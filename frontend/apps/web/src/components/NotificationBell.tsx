@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ActionIcon, Button, Group, Indicator, Paper, Text, UnstyledButton } from '@mantine/core';
 import { apiClient, type Notification, type PagedResponse } from '../shared-ui';
-import { BORDER, SUBTLE_INK } from '../theme';
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -54,11 +53,11 @@ export default function NotificationBell() {
 
   return (
     <div style={{ position: 'relative' }}>
-      <Indicator label={unreadCount} size={18} color="red" offset={4} disabled={unreadCount === 0}>
+      <Indicator label={unreadCount} size={18} color="red" offset={8} disabled={unreadCount === 0}>
         <ActionIcon
           variant="subtle"
-          color="gray"
-          size="lg"
+          color="gray.0"
+          size={44}
           radius="xl"
           aria-label={`Notifications, ${unreadCount} unread`}
           onClick={() => setOpen(!open)}
@@ -70,7 +69,17 @@ export default function NotificationBell() {
         <Paper
           shadow="md"
           withBorder
-          style={{ position: 'absolute', right: 0, top: 44, width: 360, maxHeight: 420, overflow: 'auto', zIndex: 10 }}
+          c="var(--mantine-color-text)"
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 50,
+            width: 360,
+            maxWidth: 'calc(100vw - 24px)',
+            maxHeight: 420,
+            overflow: 'auto',
+            zIndex: 10,
+          }}
         >
           <Group justify="space-between" p="sm">
             <Text fw={600}>Notifications</Text>
@@ -79,7 +88,7 @@ export default function NotificationBell() {
             </Button>
           </Group>
           {notifications.length === 0 && (
-            <Text p="sm" c={SUBTLE_INK}>
+            <Text p="sm" c="dimmed">
               No notifications
             </Text>
           )}
@@ -91,14 +100,14 @@ export default function NotificationBell() {
                 display: 'block',
                 width: '100%',
                 padding: '0.75rem',
-                borderTop: `1px solid ${BORDER}`,
-                background: notification.read ? undefined : '#deebff',
+                borderTop: '1px solid var(--mantine-color-gray-3)',
+                boxShadow: notification.read ? undefined : 'inset 4px 0 0 var(--mantine-color-red-filled)',
               }}
             >
               <Text size="sm" fw={notification.read ? 400 : 600}>
                 {notification.title}
               </Text>
-              <Text size="sm" c={SUBTLE_INK}>
+              <Text size="sm" c="dimmed">
                 {notification.message}
               </Text>
             </UnstyledButton>

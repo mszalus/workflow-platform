@@ -1,4 +1,24 @@
 .wfp-current-status .djs-visual > :first-child {
-  fill: #bbdefb !important;
-  stroke: #0d47a1 !important;
+  fill: var(--current-status-background) !important;
+  stroke: var(--current-status-line) !important;
+}
+
+.wfp-diagram {
+  position: relative;
+}
+
+/* Keeps the bpmn.io logo, which its licence requires to be visible, in place while the diagram scrolls. */
+.wfp-diagram .bjs-container,
+.wfp-diagram .djs-container {
+  position: static !important;
+}
+
+.wfp-diagram-scroller {
+  height: 220px;
+  overflow: auto;
+}
+
+.wfp-diagram-canvas {
+  width: 100%;
+  height: 100%;
 }
