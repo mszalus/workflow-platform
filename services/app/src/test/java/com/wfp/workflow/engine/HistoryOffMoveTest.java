@@ -18,7 +18,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = "flowable.history-level=none")
+@SpringBootTest
 @ActiveProfiles("test")
 class HistoryOffMoveTest {
 

@@ -32,6 +32,7 @@ spring:
 flowable:
   database-schema-update: true
   async-executor-activate: true
+  history-level: none
 
 management:
   endpoints:
