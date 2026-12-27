@@ -46,14 +46,13 @@ describe('FlowablePropertiesProvider', () => {
     ]);
   });
 
-  it('restricts who may act on a user task by group only', () => {
+  it('offers only the candidate groups as Flowable property of a user task', () => {
     const provider = new (FlowablePropertiesProvider as any)({ registerProvider: vi.fn() });
     const groups = provider.getGroups(element(['bpmn:UserTask', 'bpmn:Activity']))([]);
     const userTaskGroup = groups.find((group: { id: string }) => group.id === 'flowable-user-task');
     const properties = userTaskGroup.entries.map((entry: { property: string }) => entry.property);
 
-    expect(properties).toContain('flowable:candidateGroups');
-    expect(properties).not.toContain('flowable:candidateUsers');
+    expect(properties).toEqual(['flowable:candidateGroups']);
   });
 
   it('gives a subprocess a status category, but not an event subprocess', () => {
