@@ -76,6 +76,16 @@ cd e2e && npm ci && npm run demo-data
 
 Running it again changes nothing.
 
+### Observability (optional)
+
+Traces and metrics dashboards are off by default. To start them with the rest of the stack:
+
+```bash
+docker compose -f docker/docker-compose.yml --profile observability up -d
+```
+
+Grafana is then at http://localhost:3000 and Prometheus at http://localhost:9090. Use the same `--profile` option with `down` to stop the whole stack, including these containers. Without the profile, `app` regularly logs "Failed to export spans" errors; they are harmless.
+
 ## Local Development
 
 ### Backend

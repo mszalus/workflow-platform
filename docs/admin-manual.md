@@ -326,6 +326,17 @@ docker compose -f docker/docker-compose.yml ps
 | wfp-app           | (built)            | 8081  | Workflow engine, custom fields, notifications, audit |
 | wfp-web           | (built)            | 5175  | Tracker app            |
 
+The optional `observability` profile adds four more. Start them with `docker compose -f docker/docker-compose.yml --profile observability up -d`. Use the same option with `down` to stop the whole stack, including these four:
+
+| Container          | Port  | Description            |
+|-------------------|-------|------------------------|
+| wfp-otel-collector | 4317, 4318, 8888 | Receives traces from app |
+| wfp-tempo         | 3200  | Trace storage          |
+| wfp-prometheus    | 9090  | Metrics                |
+| wfp-grafana       | 3000  | Dashboards for traces and metrics |
+
+Without the profile, `app` regularly logs "Failed to export spans" errors. They are harmless.
+
 ### Startup Order
 
 The docker-compose file defines dependencies:

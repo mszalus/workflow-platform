@@ -64,6 +64,7 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.113.0
     container_name: wfp-otel-collector
+    profiles: [observability]
     volumes:
       - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
     ports:
@@ -76,6 +77,7 @@ services:
   tempo:
     image: grafana/tempo:2.6.1
     container_name: wfp-tempo
+    profiles: [observability]
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:
       - ./tempo-config.yaml:/etc/tempo.yaml
@@ -85,6 +87,7 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: wfp-prometheus
+    profiles: [observability]
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
@@ -96,6 +99,7 @@ services:
   grafana:
     image: grafana/grafana:11.3.2
     container_name: wfp-grafana
+    profiles: [observability]
     ports:
       - "3000:3000"
     environment:
@@ -133,8 +137,6 @@ services:
       postgres:
         condition: service_healthy
       keycloak:
-        condition: service_started
-      otel-collector:
         condition: service_started
 
   web:

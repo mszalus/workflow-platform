@@ -26,7 +26,7 @@ Reasons are copied from the repo, issues, PRs or commits. Where none was written
 | R-7: no shared Java libraries | They only existed to share code between services | Nothing, with one service |
 | R-8: unused code is removed, including the process, task and history API | The item API replaces it, or nothing used it | Nothing in use |
 | R-9: one database schema with one Flyway history | No environment holds data worth migrating | Nothing |
-| R-10: local observability is an optional compose profile. **Not done yet: #157** | With one service there is no tracing across services left to follow | Traces and dashboards that are always on; deleting the stack |
+| R-10: local observability is an optional compose profile (`--profile observability`) | With one service there is no tracing across services left to follow | Traces and dashboards that are always on; deleting the stack |
 | R-11: Flowable history is off. **Not done yet: #156** | The platform never reads engine history, and moving items works without it (`HistoryOffMoveTest`) | The engine's own audit trail, which duplicates `wf_item_transition` |
 | R-12: two roles, `admin` and `user` | The `manager` role was unused | A middle role, until someone needs one |
 | Roles are checked per operation, not per resource (#97) | The tracker screens need every user to read projects, field definitions and workflow BPMN | Gating whole resources |
