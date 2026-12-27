@@ -176,6 +176,15 @@ describe('Items', () => {
     expect(lastRequest().get('sort')).toBe('updatedAt,desc');
   });
 
+  it('names the priority and an empty assignee', async () => {
+    itemsResponse = page([item({ priority: 'HIGH', assignee: null })]);
+
+    renderAt('/items');
+
+    expect(await screen.findByRole('cell', { name: 'High' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Unassigned' })).toBeTruthy();
+  });
+
   it('escapes a comma inside a selected value', async () => {
     renderAt('/items');
     await addFilterOn('cf.answer');

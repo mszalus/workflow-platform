@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Box, Group, Stack, Text, Title } from '@mantine/core';
+import ItemType from '../components/ItemType';
+import PriorityLabel from '../components/PriorityLabel';
+import Section from '../components/Section';
+import StatusLabel from '../components/StatusLabel';
+import { useIsPhone } from '../components/useIsPhone';
 import { listItems, type Item, type StatusCategory } from '../items/api';
 import { timeAgo } from '../items/timeAgo';
 
@@ -20,20 +26,25 @@ function isDoneTooLongAgo(item: Item) {
 
 function ItemLine({ item }: { item: Item }) {
   return (
-    <div style={{ display: 'flex', gap: '1rem', padding: '0.25rem 0' }}>
-      <Link to={`/items/${item.key}`} style={{ width: 90 }}>
-        {item.key}
-      </Link>
-      <span style={{ flex: 1 }}>{item.title}</span>
-      <span style={{ width: 80 }}>{item.type}</span>
-      <span style={{ width: 110 }}>{item.statusName}</span>
-      <span style={{ width: 70 }}>{item.priority}</span>
-      <span style={{ width: 90 }}>{timeAgo(item.updatedAt)}</span>
-    </div>
+    <Box pt={12} style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
+      <Text fz={15} fw={600} mb={6} style={{ overflowWrap: 'anywhere' }}>
+        {item.title}
+      </Text>
+      <Group gap="6px 16px" fz="sm">
+        <Link to={`/items/${item.key}`}>{item.key}</Link>
+        <ItemType name={item.type} />
+        <StatusLabel name={item.statusName} category={item.statusCategory} />
+        <PriorityLabel priority={item.priority} />
+        <Text span inherit c="dimmed">
+          {timeAgo(item.updatedAt)}
+        </Text>
+      </Group>
+    </Box>
   );
 }
 
 export default function MyWorkPage() {
+  const isPhone = useIsPhone();
   const { data: assigned } = useQuery({
     queryKey: ['items', 'assigned-to-me'],
     queryFn: () => listItems({ filters: ['assignee:eq:me'], size: MAX_ITEMS }),
@@ -45,32 +56,28 @@ export default function MyWorkPage() {
   const myItems = (assigned?.content ?? []).filter((item) => !isDoneTooLongAgo(item));
 
   return (
-    <>
-      <h1 style={{ fontSize: '1.4rem', marginTop: 0 }}>My work</h1>
-      {myItems.length === 0 && <p>Nothing is assigned to you.</p>}
+    <Stack gap={isPhone ? 16 : 20}>
+      <Title order={1}>My work</Title>
+      {myItems.length === 0 && <Text>Nothing is assigned to you.</Text>}
       {GROUPS.map(({ category, title }) => {
         const items = myItems.filter((item) => item.statusCategory === category);
         return (
           items.length > 0 && (
-            <section key={category} style={{ marginBottom: '1rem' }}>
-              <h2 style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>
-                {title} ({items.length})
-              </h2>
+            <Section key={category} title={`${title} (${items.length})`}>
               {items.map((item) => (
                 <ItemLine key={item.key} item={item} />
               ))}
-            </section>
+            </Section>
           )
         );
       })}
       {reported && reported.content.length > 0 && (
-        <section>
-          <h2 style={{ fontSize: '0.9rem', marginBottom: '0.25rem' }}>Recently updated items I reported</h2>
+        <Section title="Recently updated items I reported">
           {reported.content.map((item) => (
             <ItemLine key={item.key} item={item} />
           ))}
-        </section>
+        </Section>
       )}
-    </>
+    </Stack>
   );
 }
