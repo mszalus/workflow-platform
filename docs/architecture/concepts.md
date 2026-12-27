@@ -37,7 +37,8 @@ The `@FilterDef` must keep `autoEnabled = true`, `applyToLoadByKey = true` and `
 Code that runs outside a request (Flowable async jobs, scheduled jobs) has no tenant until it sets one. Wrap the work in `TenantContext.runAs(tenantId, ...)`; a query without a tenant throws.
 
 Note that FieldOption and ItemType have no `tenant_id` at all — each is reached only
-through its parent (`FieldSchema`, `Project`), which is already filtered.
+through its parent (`FieldSchema`, `Project`), which is already filtered. `TenantFilterTest`
+(ArchUnit) exempts these two by name and fails the build if any other entity lacks the filter.
 
 ### Identity side
 
