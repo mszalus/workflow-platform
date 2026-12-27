@@ -3,6 +3,7 @@ import { createEvent, fireEvent, render, screen, waitFor, within } from '@testin
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectProvider, type Project } from '../projects/ProjectContext';
+import { ThemeProvider } from '../theme';
 import BoardPage from './BoardPage';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -49,7 +50,9 @@ function renderBoard() {
     <QueryClientProvider client={queryClient}>
       <ProjectProvider>
         <MemoryRouter>
-          <BoardPage />
+          <ThemeProvider>
+            <BoardPage />
+          </ThemeProvider>
         </MemoryRouter>
       </ProjectProvider>
     </QueryClientProvider>,

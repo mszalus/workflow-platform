@@ -1,10 +1,10 @@
 import type { Priority, StatusCategory } from './items/api';
 
-const STATUS_COLORS: Record<StatusCategory, { background: string; border: string; text: string }> = {
-  OPEN: { background: '#faf5ec', border: '#a0968a', text: '#4d4741' },
-  TODO: { background: '#e5daf8', border: '#e5daf8', text: '#4b2a8a' },
-  IN_PROGRESS: { background: '#ffd84d', border: '#ffd84d', text: '#4a3500' },
-  DONE: { background: '#c8ead0', border: '#c8ead0', text: '#14532d' },
+const STATUS_COLORS: Record<StatusCategory, { background: string; border: string; text: string; line: string }> = {
+  OPEN: { background: '#faf5ec', border: '#a0968a', text: '#4d4741', line: '#8f867b' },
+  TODO: { background: '#e5daf8', border: '#e5daf8', text: '#4b2a8a', line: '#7c4dcc' },
+  IN_PROGRESS: { background: '#ffd84d', border: '#ffd84d', text: '#4a3500', line: '#e6a700' },
+  DONE: { background: '#c8ead0', border: '#c8ead0', text: '#14532d', line: '#2e8b57' },
 };
 
 const PRIORITY_COLORS: Record<Priority, string> = { HIGH: '#c9372c', MEDIUM: '#d96a00', LOW: '#7a7168' };
@@ -20,13 +20,15 @@ const PERSON_COLORS = [
 const ITEM_TYPE_COLORS = ['#c9372c', '#0f766e', '#1d5fa8', '#7c4dcc', '#8a5a00'];
 
 export const colorVariables: Record<string, string> = {
+  '--board-column-background': '#d9d3ca',
   '--current-status-background': '#ffd84d',
   '--current-status-line': '#8a6400',
   ...Object.fromEntries(
-    Object.entries(STATUS_COLORS).flatMap(([category, { background, border, text }]) => [
+    Object.entries(STATUS_COLORS).flatMap(([category, { background, border, text, line }]) => [
       [`--status-${category}-background`, background],
       [`--status-${category}-border`, border],
       [`--status-${category}-text`, text],
+      [`--status-${category}-line`, line],
     ]),
   ),
   ...Object.fromEntries(Object.entries(PRIORITY_COLORS).map(([priority, color]) => [`--priority-${priority}`, color])),
@@ -50,6 +52,10 @@ export function statusColors(category: StatusCategory) {
     borderColor: `var(--status-${category}-border)`,
     color: `var(--status-${category}-text)`,
   };
+}
+
+export function statusLineColor(category: StatusCategory) {
+  return `var(--status-${category}-line)`;
 }
 
 export function priorityColor(priority: Priority) {

@@ -1,6 +1,11 @@
 import { useState, type DragEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Button, Group, Modal, NativeSelect, Paper, Radio, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { statusLineColor } from '../colorVariables';
+import AssigneeLabel from '../components/AssigneeLabel';
+import ItemType from '../components/ItemType';
+import StatusLabel from '../components/StatusLabel';
 import {
   apiErrorMessage,
   getItem,
@@ -47,22 +52,28 @@ function movesInto(item: Item, category: StatusCategory): MoveChoice[] {
 
 function Card({ item }: { item: Item }) {
   return (
-    <div
+    <Paper
+      withBorder
+      p={12}
       draggable
       data-testid={`card-${item.key}`}
       onDragStart={(event) => event.dataTransfer.setData('text/plain', item.key)}
-      style={{ background: '#fff', borderRadius: 4, padding: '0.5rem', marginBottom: '0.5rem', cursor: 'grab' }}
+      style={{ cursor: 'grab' }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-        <Link to={`/items/${item.key}`}>{item.key}</Link>
-        <span>{item.type}</span>
-      </div>
-      <div style={{ margin: '0.25rem 0' }}>{item.title}</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-        <span style={{ background: '#e3f2fd', padding: '0 0.4rem', borderRadius: 4 }}>{item.statusName}</span>
-        <span>{item.assignee ?? '--'}</span>
-      </div>
-    </div>
+      <Stack gap={10} fz="sm">
+        <Text fz={15} style={{ overflowWrap: 'anywhere' }}>
+          {item.title}
+        </Text>
+        <Group justify="space-between" gap="6px 8px">
+          <StatusLabel name={item.statusName} category={item.statusCategory} />
+          <ItemType name={item.type} />
+        </Group>
+        <Group justify="space-between" gap="6px 8px">
+          <Link to={`/items/${item.key}`}>{item.key}</Link>
+          <AssigneeLabel username={item.assignee} />
+        </Group>
+      </Stack>
+    </Paper>
   );
 }
 
@@ -78,42 +89,37 @@ function MovePicker({
   const [selected, setSelected] = useState(move.choices[0].transition.id);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.4)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 20,
-      }}
+    <Modal
+      opened
+      onClose={onCancel}
+      withCloseButton={false}
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      centered
+      transitionProps={{ duration: 0 }}
+      attributes={{ content: { 'aria-label': 'Choose a transition' } }}
     >
-      <div
-        role="dialog"
-        aria-label="Choose a transition"
-        style={{ background: '#fff', padding: '1.5rem', borderRadius: 4 }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>
+      <Stack gap="md">
+        <Title order={2}>
           Move {move.item.key} to {move.categoryLabel}
-        </h2>
+        </Title>
         {move.choices.map(({ transition, targetNames }) => (
-          <label key={transition.id} style={{ display: 'block', marginBottom: '0.5rem' }}>
-            <input
-              type="radio"
-              name="transition"
-              checked={selected === transition.id}
-              onChange={() => setSelected(transition.id)}
-            />{' '}
-            {transition.name} -&gt; {targetNames.join(', ')}
-          </label>
+          <Radio
+            key={transition.id}
+            name="transition"
+            label={`${transition.name} -> ${targetNames.join(', ')}`}
+            checked={selected === transition.id}
+            onChange={() => setSelected(transition.id)}
+          />
         ))}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
-          <button onClick={onCancel}>Cancel</button>
-          <button onClick={() => onConfirm(selected)}>Move</button>
-        </div>
-      </div>
-    </div>
+        <Group justify="flex-end" gap="xs">
+          <Button variant="default" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button onClick={() => onConfirm(selected)}>Move</Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 
@@ -170,56 +176,61 @@ function ProjectBoard({ project }: { project: Project }) {
   };
 
   return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-        <h1 style={{ fontSize: '1.4rem', margin: 0, flex: 1 }}>Board · {project.key}</h1>
-        <label>
-          Type:{' '}
-          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-            <option value={ALL}>All</option>
-            {project.itemTypes.map((type) => (
-              <option key={type.name} value={type.name}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Assignee:{' '}
-          <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}>
-            <option value={ALL}>All</option>
-            {assignees.map((assignee) => (
-              <option key={assignee} value={assignee}>
-                {assignee}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {message && <p role="alert">{message}</p>}
-      {data && !data.last && <p>Showing the {MAX_ITEMS} most recently updated items.</p>}
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'stretch', minHeight: '70%' }}>
+    <Stack gap={20}>
+      <Group justify="space-between">
+        <Title order={1}>Board · {project.key}</Title>
+        <Group gap="lg" fz="sm">
+          <Group component="label" gap="xs">
+            Type:{' '}
+            <NativeSelect
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              data={[{ value: ALL, label: 'All' }, ...project.itemTypes.map((type) => type.name)]}
+            />
+          </Group>
+          <Group component="label" gap="xs">
+            Assignee:{' '}
+            <NativeSelect
+              value={assigneeFilter}
+              onChange={(event) => setAssigneeFilter(event.target.value)}
+              data={[{ value: ALL, label: 'All' }, ...assignees]}
+            />
+          </Group>
+        </Group>
+      </Group>
+      {message && (
+        <Text role="alert" size="sm" c="red">
+          {message}
+        </Text>
+      )}
+      {data && !data.last && <Text size="sm">Showing the {MAX_ITEMS} most recently updated items.</Text>}
+      <SimpleGrid cols={4} spacing="md" mih="70vh">
         {STATUS_CATEGORIES.map(({ value, label }) => {
           const category = value as StatusCategory;
           const cards = visibleItems.filter((item) => item.statusCategory === category);
           return (
-            <section
+            <Stack
+              component="section"
               key={category}
               aria-label={label}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => handleDrop(event, category)}
-              style={{ flex: 1, background: '#e0e0e0', borderRadius: 4, padding: '0.5rem' }}
+              onDragOver={(event: DragEvent) => event.preventDefault()}
+              onDrop={(event: DragEvent) => handleDrop(event, category)}
+              gap={10}
+              p={12}
+              bg="var(--board-column-background)"
+              bdrs={3}
+              style={{ borderTop: `4px solid ${statusLineColor(category)}` }}
             >
-              <h2 style={{ fontSize: '0.85rem', margin: '0 0 0.5rem' }}>
+              <Title order={2} fz="sm">
                 {label.toUpperCase()} ({cards.length})
-              </h2>
+              </Title>
               {cards.map((item) => (
                 <Card key={item.key} item={item} />
               ))}
-            </section>
+            </Stack>
           );
         })}
-      </div>
+      </SimpleGrid>
       {pendingMove && (
         <MovePicker
           move={pendingMove}
@@ -227,14 +238,14 @@ function ProjectBoard({ project }: { project: Project }) {
           onConfirm={(transitionId) => runTransition(pendingMove.item.key, transitionId)}
         />
       )}
-    </>
+    </Stack>
   );
 }
 
 export default function BoardPage() {
   const { currentProject } = useProjects();
   if (!currentProject) {
-    return <p>There are no projects yet.</p>;
+    return <Text>There are no projects yet.</Text>;
   }
   return <ProjectBoard key={currentProject.key} project={currentProject} />;
 }

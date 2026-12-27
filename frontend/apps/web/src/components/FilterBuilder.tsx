@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
+import { Button, CloseButton, Group, Input, NativeSelect, Paper, TextInput } from '@mantine/core';
 import { joinValues, OPERATORS, splitValues, type FilterField, type FilterRow, type Operator } from '../items/filters';
 
 interface FilterBuilderProps {
@@ -17,7 +18,7 @@ function ValueInput({
 }) {
   if (field?.isDate) {
     return (
-      <input
+      <TextInput
         aria-label="Value"
         type="date"
         value={row.value.slice(0, 10)}
@@ -27,34 +28,36 @@ function ValueInput({
   }
   if (field?.options && row.operator === 'in') {
     return (
-      <select
+      <Input
+        component="select"
+        multiline
         aria-label="Value"
         multiple
         value={row.value ? splitValues(row.value) : []}
-        onChange={(event) => onChange(joinValues(Array.from(event.target.selectedOptions, (option) => option.value)))}
+        onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+          onChange(joinValues(Array.from(event.target.selectedOptions, (option) => option.value)))
+        }
       >
         {field.options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </Input>
     );
   }
   if (field?.options) {
     return (
-      <select aria-label="Value" value={row.value} onChange={(event) => onChange(event.target.value)}>
-        <option value="" />
-        {field.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <NativeSelect
+        aria-label="Value"
+        value={row.value}
+        onChange={(event) => onChange(event.target.value)}
+        data={[{ value: '', label: '' }, ...field.options]}
+      />
     );
   }
   return (
-    <input
+    <TextInput
       aria-label="Value"
       placeholder={row.operator === 'in' ? 'comma-separated values' : 'value'}
       value={row.value}
@@ -79,47 +82,46 @@ export default function FilterBuilder({ fields, onApply }: FilterBuilderProps) {
   };
 
   return (
-    <div style={{ background: '#fff', padding: '0.75rem', borderRadius: 4, marginBottom: '1rem' }}>
-      {rows.map((row) => (
-        <div key={row.id} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-          <select
-            aria-label="Field"
-            value={row.field}
-            onChange={(event) => updateRow(row.id, { field: event.target.value, value: '' })}
-          >
-            {fields.map((field) => (
-              <option key={field.key} value={field.key}>
-                {field.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Operator"
-            value={row.operator}
-            onChange={(event) => updateRow(row.id, { operator: event.target.value as Operator, value: '' })}
-          >
-            {OPERATORS.map((operator) => (
-              <option key={operator.value} value={operator.value}>
-                {operator.label}
-              </option>
-            ))}
-          </select>
-          <ValueInput
-            row={row}
-            field={fields.find((field) => field.key === row.field)}
-            onChange={(value) => updateRow(row.id, { value })}
-          />
-          <button aria-label="Remove filter" onClick={() => setRows(rows.filter((other) => other.id !== row.id))}>
-            x
-          </button>
-        </div>
-      ))}
-      <div style={{ display: 'flex', gap: '0.5rem' }}>
-        <button onClick={addRow}>+ Add filter</button>
-        <span style={{ flex: 1 }} />
-        <button onClick={clear}>Clear</button>
-        <button onClick={() => onApply(rows)}>Apply</button>
-      </div>
-    </div>
+    <Paper withBorder p={{ base: 16, sm: 20 }}>
+      <Group gap="12px 20px" align="flex-start">
+        {rows.map((row) => (
+          <Group key={row.id} gap="xs" align="flex-start">
+            <NativeSelect
+              aria-label="Field"
+              value={row.field}
+              onChange={(event) => updateRow(row.id, { field: event.target.value, value: '' })}
+              data={fields.map((field) => ({ value: field.key, label: field.label }))}
+            />
+            <NativeSelect
+              aria-label="Operator"
+              value={row.operator}
+              onChange={(event) => updateRow(row.id, { operator: event.target.value as Operator, value: '' })}
+              data={OPERATORS}
+            />
+            <ValueInput
+              row={row}
+              field={fields.find((field) => field.key === row.field)}
+              onChange={(value) => updateRow(row.id, { value })}
+            />
+            <CloseButton
+              aria-label="Remove filter"
+              size={36}
+              onClick={() => setRows(rows.filter((other) => other.id !== row.id))}
+            />
+          </Group>
+        ))}
+        <Button variant="default" onClick={addRow}>
+          + Add filter
+        </Button>
+        <Group gap="xs" ml="auto">
+          <Button variant="default" onClick={clear}>
+            Clear
+          </Button>
+          <Button variant="light" onClick={() => onApply(rows)}>
+            Apply
+          </Button>
+        </Group>
+      </Group>
+    </Paper>
   );
 }

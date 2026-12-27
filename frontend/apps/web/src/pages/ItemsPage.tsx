@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Button, Group, Paper, Stack, Table, Text, Title, UnstyledButton } from '@mantine/core';
+import AssigneeLabel from '../components/AssigneeLabel';
+import ErrorMessage from '../components/ErrorMessage';
 import FilterBuilder from '../components/FilterBuilder';
-import { apiErrorMessage, listFieldDefinitions, listItems, type Item } from '../items/api';
+import ItemType from '../components/ItemType';
+import PriorityLabel from '../components/PriorityLabel';
+import StatusLabel from '../components/StatusLabel';
+import { listFieldDefinitions, listItems, type Item } from '../items/api';
 import { filterFields, toFilterParams, type FilterRow } from '../items/filters';
 import { timeAgo } from '../items/timeAgo';
 import { useProjects } from '../projects/ProjectContext';
 
 const PAGE_SIZE = 25;
-const cell = { padding: '0.4rem 0.5rem', textAlign: 'left' as const, borderBottom: '1px solid #e0e0e0' };
 
 interface Column {
   label: string;
@@ -19,10 +24,14 @@ interface Column {
 const COLUMNS: Column[] = [
   { label: 'Key', sortField: 'key', render: (item) => <Link to={`/items/${item.key}`}>{item.key}</Link> },
   { label: 'Title', sortField: 'title', render: (item) => item.title },
-  { label: 'Type', render: (item) => item.type },
-  { label: 'Status', sortField: 'status', render: (item) => item.statusName },
-  { label: 'Assignee', sortField: 'assignee', render: (item) => item.assignee ?? '-' },
-  { label: 'Priority', sortField: 'priority', render: (item) => item.priority },
+  { label: 'Type', render: (item) => <ItemType name={item.type} /> },
+  {
+    label: 'Status',
+    sortField: 'status',
+    render: (item) => <StatusLabel name={item.statusName} category={item.statusCategory} />,
+  },
+  { label: 'Assignee', sortField: 'assignee', render: (item) => <AssigneeLabel username={item.assignee} /> },
+  { label: 'Priority', sortField: 'priority', render: (item) => <PriorityLabel priority={item.priority} /> },
   { label: 'Updated', sortField: 'updatedAt', render: (item) => timeAgo(item.updatedAt) },
 ];
 
@@ -55,61 +64,68 @@ function ProjectItems({ projectKey }: { projectKey: string }) {
   };
 
   return (
-    <>
-      <h1 style={{ fontSize: '1.4rem', marginTop: 0 }}>Items · {projectKey}</h1>
+    <Stack gap={20}>
+      <Title order={1}>Items · {projectKey}</Title>
       <FilterBuilder fields={filterFields(definitions)} onApply={applyFilters} />
-      {error && <p role="alert">{apiErrorMessage(error)}</p>}
-      <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
-        <thead>
-          <tr>
-            {COLUMNS.map((column) => (
-              <th key={column.label} style={cell}>
-                {column.sortField ? (
-                  <button onClick={() => sortBy(column.sortField!)}>
-                    {column.label}
-                    {sortField === column.sortField && (sortDirection === 'asc' ? ' ^' : ' v')}
-                  </button>
-                ) : (
-                  column.label
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data?.content.map((item) => (
-            <tr key={item.key}>
+      {error && <ErrorMessage error={error} />}
+      <Paper withBorder style={{ overflowX: 'auto' }}>
+        <Table horizontalSpacing="md" verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
               {COLUMNS.map((column) => (
-                <td key={column.label} style={cell}>
-                  {column.render(item)}
-                </td>
+                <Table.Th key={column.label} style={{ whiteSpace: 'nowrap' }}>
+                  {column.sortField ? (
+                    <UnstyledButton fz="inherit" fw="inherit" onClick={() => sortBy(column.sortField!)}>
+                      {column.label}
+                      {sortField === column.sortField && (sortDirection === 'asc' ? ' ↑' : ' ↓')}
+                    </UnstyledButton>
+                  ) : (
+                    column.label
+                  )}
+                </Table.Th>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {data?.content.length === 0 && <p>No items match.</p>}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {data?.content.map((item) => (
+              <Table.Tr key={item.key}>
+                {COLUMNS.map((column) => (
+                  <Table.Td
+                    key={column.label}
+                    style={
+                      column.label === 'Title' ? { overflowWrap: 'anywhere', minWidth: 200 } : { whiteSpace: 'nowrap' }
+                    }
+                  >
+                    {column.render(item)}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+        {data?.content.length === 0 && <Text p="md">No items match.</Text>}
+      </Paper>
       {data && data.totalPages > 1 && (
-        <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+        <Group gap="sm">
+          <Button variant="default" disabled={page === 0} onClick={() => setPage(page - 1)}>
             Previous
-          </button>
-          <span>
+          </Button>
+          <Text size="sm">
             Page {page + 1} of {data.totalPages}
-          </span>
-          <button disabled={data.last} onClick={() => setPage(page + 1)}>
+          </Text>
+          <Button variant="default" disabled={data.last} onClick={() => setPage(page + 1)}>
             Next
-          </button>
-        </div>
+          </Button>
+        </Group>
       )}
-    </>
+    </Stack>
   );
 }
 
 export default function ItemsPage() {
   const { currentProject } = useProjects();
   if (!currentProject) {
-    return <p>There are no projects yet.</p>;
+    return <Text>There are no projects yet.</Text>;
   }
   return <ProjectItems key={currentProject.key} projectKey={currentProject.key} />;
 }
