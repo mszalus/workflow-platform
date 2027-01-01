@@ -155,6 +155,15 @@ describe('My work', () => {
     expect(screen.queryByText('Long finished')).toBeNull();
     expect(itemRequests()[0].getAll('filter')).toEqual(['assignee:eq:me']);
   });
+
+  it('opens an item by clicking anywhere in its row', async () => {
+    itemsResponse = page([item()]);
+    renderAt('/my-work');
+
+    fireEvent.click(await screen.findByText('Fix login'));
+
+    expect(await screen.findByRole('heading', { name: 'Fix login' })).toBeTruthy();
+  });
 });
 
 describe('Items', () => {
@@ -174,6 +183,15 @@ describe('Items', () => {
     expect(await screen.findByRole('link', { name: 'PROJ-1' })).toBeTruthy();
     expect(lastRequest().get('project')).toBe('PROJ');
     expect(lastRequest().get('sort')).toBe('updatedAt,desc');
+  });
+
+  it('opens an item by clicking anywhere in its row', async () => {
+    itemsResponse = page([item()]);
+    renderAt('/items');
+
+    fireEvent.click(await screen.findByRole('cell', { name: 'Fix login' }));
+
+    expect(await screen.findByRole('heading', { name: 'Fix login' })).toBeTruthy();
   });
 
   it('names the priority and an empty assignee', async () => {

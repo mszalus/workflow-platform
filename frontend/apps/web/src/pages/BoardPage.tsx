@@ -16,6 +16,7 @@ import {
   type Transition,
 } from '../items/api';
 import { STATUS_CATEGORIES } from '../items/filters';
+import { useOpenItem } from '../items/useOpenItem';
 import { useProjects, type Project } from '../projects/ProjectContext';
 
 const MAX_ITEMS = 500;
@@ -51,14 +52,16 @@ function movesInto(item: Item, category: StatusCategory): MoveChoice[] {
 }
 
 function Card({ item }: { item: Item }) {
+  const openItem = useOpenItem();
   return (
     <Paper
       withBorder
       p={12}
       draggable
+      onClick={openItem(item.key)}
       data-testid={`card-${item.key}`}
       onDragStart={(event) => event.dataTransfer.setData('text/plain', item.key)}
-      style={{ cursor: 'grab' }}
+      style={{ cursor: 'pointer' }}
     >
       <Stack gap={10} fz="sm">
         <Text fz={15} style={{ overflowWrap: 'anywhere' }}>

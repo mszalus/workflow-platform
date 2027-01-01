@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectProvider, type Project } from '../projects/ProjectContext';
 import { ThemeProvider } from '../theme';
@@ -51,7 +51,10 @@ function renderBoard() {
       <ProjectProvider>
         <MemoryRouter>
           <ThemeProvider>
-            <BoardPage />
+            <Routes>
+              <Route path="/" element={<BoardPage />} />
+              <Route path="/items/:key" element={<p>Item page</p>} />
+            </Routes>
           </ThemeProvider>
         </MemoryRouter>
       </ProjectProvider>
@@ -105,6 +108,14 @@ describe('Board', () => {
     expect(inProgress.getByText('Doing')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Open' })).getByText('PROJ-1')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'IN PROGRESS (1)' })).toBeTruthy();
+  });
+
+  it('opens an item by clicking anywhere on its card', async () => {
+    renderBoard();
+
+    fireEvent.click(await screen.findByText('Fix login'));
+
+    expect(screen.getByText('Item page')).toBeTruthy();
   });
 
   it('runs the only transition that leads to the column', async () => {

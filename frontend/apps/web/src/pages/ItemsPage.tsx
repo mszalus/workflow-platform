@@ -11,6 +11,7 @@ import StatusLabel from '../components/StatusLabel';
 import { listFieldDefinitions, listItems, type Item } from '../items/api';
 import { filterFields, toFilterParams, type FilterRow } from '../items/filters';
 import { timeAgo } from '../items/timeAgo';
+import { useOpenItem } from '../items/useOpenItem';
 import { useProjects } from '../projects/ProjectContext';
 
 const PAGE_SIZE = 25;
@@ -40,6 +41,7 @@ function ProjectItems({ projectKey }: { projectKey: string }) {
   const [sortField, setSortField] = useState('updatedAt');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(0);
+  const openItem = useOpenItem();
 
   const { data: definitions = [] } = useQuery({
     queryKey: ['fieldDefinitions', projectKey],
@@ -69,7 +71,7 @@ function ProjectItems({ projectKey }: { projectKey: string }) {
       <FilterBuilder fields={filterFields(definitions)} onApply={applyFilters} />
       {error && <ErrorMessage error={error} />}
       <Paper withBorder style={{ overflowX: 'auto' }}>
-        <Table horizontalSpacing="md" verticalSpacing="sm">
+        <Table horizontalSpacing="md" verticalSpacing="sm" highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               {COLUMNS.map((column) => (
@@ -88,7 +90,7 @@ function ProjectItems({ projectKey }: { projectKey: string }) {
           </Table.Thead>
           <Table.Tbody>
             {data?.content.map((item) => (
-              <Table.Tr key={item.key}>
+              <Table.Tr key={item.key} onClick={openItem(item.key)} style={{ cursor: 'pointer' }}>
                 {COLUMNS.map((column) => (
                   <Table.Td
                     key={column.label}

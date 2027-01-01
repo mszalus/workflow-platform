@@ -8,6 +8,8 @@ import StatusLabel from '../components/StatusLabel';
 import { useIsPhone } from '../components/useIsPhone';
 import { listItems, type Item, type StatusCategory } from '../items/api';
 import { timeAgo } from '../items/timeAgo';
+import { useOpenItem } from '../items/useOpenItem';
+import classes from './MyWorkPage.module.css';
 
 const MAX_ITEMS = 100;
 const RECENTLY_REPORTED = 5;
@@ -25,8 +27,14 @@ function isDoneTooLongAgo(item: Item) {
 }
 
 function ItemLine({ item }: { item: Item }) {
+  const openItem = useOpenItem();
   return (
-    <Box pt={12} style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
+    <Box
+      className={classes.line}
+      onClick={openItem(item.key)}
+      pt={12}
+      style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}
+    >
       <Text fz={15} fw={600} mb={6} style={{ overflowWrap: 'anywhere' }}>
         {item.title}
       </Text>

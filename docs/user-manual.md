@@ -92,7 +92,7 @@ Choose the project and type, then enter a title. The custom fields shown depend 
 
 ## Item Detail
 
-Click an item's key to open it.
+Click an item's row, or its card on the board, to open it. To open it in a new tab, Ctrl-click or middle-click its key.
 
 ![Item detail](screenshots/item-detail.png)
 
